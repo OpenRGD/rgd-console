@@ -18,6 +18,15 @@ const DECISION_LABELS:Record<DirectorFrame['gesture_decision'],string>={
 const TRANSITION_LABELS:Record<DirectorFrame['previous_gesture_transition'],string>={
   none:'Nessuna',expired:'Scaduta',interrupted:'Interrotta',replaced:'Sostituita',
 };
+const DECISION_HELP:Record<DirectorFrame['gesture_decision'],string>={
+  not_requested:'In questo passaggio non è stato richiesto un nuovo gesto.',
+  admitted:'Il Director ha ammesso il gesto in questo passaggio.',
+  duplicate_ignored:'La stessa richiesta era già stata consumata: non viene riavviata.',
+  session_capacity_reached:'Il limite di identificativi della sessione è stato raggiunto.',
+  late_request:'La richiesta è arrivata troppo tardi per questa sequenza.',
+  expired_request:'Il gesto richiesto aveva già esaurito il suo tempo.',
+  incompatible:'Il Director non ha ammesso il gesto nelle condizioni di questo passaggio.',
+};
 function relativeTime(frame:DirectorFrame,first:DirectorFrame){
   return ((frame.now_monotonic_ms-first.now_monotonic_ms)/1000).toFixed(3)+' s';
 }
@@ -161,6 +170,7 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
         <div className="rounded-lg border border-line p-3"><p className="eyebrow">TRANSIZIONE GESTO</p><p className="mt-2 text-sm font-semibold">{TRANSITION_LABELS[frame.previous_gesture_transition]}</p></div>
         <div className="rounded-lg border border-line p-3"><p className="eyebrow">ID CONSUMATI</p><p className="mt-2 font-mono text-sm">{frame.seen_gesture_count} / 256</p></div>
       </div>
+      <div className="rounded-lg border border-mint/20 bg-mint/5 p-3 text-xs leading-5"><strong className="text-mint">Cosa è successo? </strong>{DECISION_HELP[frame.gesture_decision]} {frame.previous_gesture_transition!=='none'&&<span>Gesto precedente: {TRANSITION_LABELS[frame.previous_gesture_transition].toLowerCase()}.</span>}</div>
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted">
         <span>Sessione: <code>{frame.session_id}</code></span><span>Gesto attivo: <code>{frame.active_gesture_id??'—'}</code></span><span>Terminato: <code>{frame.ended_gesture_id??'—'}</code></span>
       </div>

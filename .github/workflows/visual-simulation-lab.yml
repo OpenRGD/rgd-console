@@ -42,7 +42,7 @@ jobs:
           test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' rgd-visual-simulation-lab)" = true
           test "$(docker inspect --format '{{.Config.User}}' rgd-visual-simulation-lab)" = node
           test "$(docker network inspect --format '{{.Internal}}' rgd-visual-simulation-lab-net)" = true
-          test "$(docker inspect --format '{{len .Mounts}}' rgd-visual-simulation-lab)" = 0
+          docker inspect rgd-visual-simulation-lab | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; assert not any(m["Type"] in ("bind","volume") for m in c["Mounts"]); assert not c["HostConfig"]["Privileged"]; assert not c["HostConfig"].get("Devices"); assert c["HostConfig"]["PortBindings"]["3000/tcp"] == [{"HostIp":"127.0.0.1","HostPort":"3111"}]'
       - name: Lab logs and cleanup
         if: always()
         run: |

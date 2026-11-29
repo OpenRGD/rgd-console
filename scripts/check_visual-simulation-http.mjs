@@ -1,5 +1,6 @@
 /** Actual HTTP request roundtrip against the isolated Next+Python lab. */
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import {buildDirectorSteps,lessonDraft,LESSONS} from '../apps/web/src/lib/visual-sequence-author.ts';
 import {validateLabStatus,validateSimulationResult,LAB_ORIGIN} from '../apps/web/src/lib/visual-simulation-client.ts';
 const headers={'X-OpenRGD-Visual-Lab':'1',Origin:LAB_ORIGIN,'Content-Type':'application/json','Sec-Fetch-Site':'same-origin'};
@@ -8,7 +9,11 @@ const runUrl=LAB_ORIGIN+'/__visual_simulation/run';
 const status=await fetch(statusUrl,{headers});
 assert.equal(status.status,200);validateLabStatus(await status.json());
 const page=await fetch(LAB_ORIGIN+'/visual-effects');
-assert.equal(page.status,200);assert.match(await page.text(),/Laboratorio delle espressioni/);
+assert.equal(page.status,200);
+const html=await page.text();assert.match(html,/Laboratorio delle espressioni/);
+const assets=[...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map(m=>m[1].replaceAll('&amp;','&')))];
+assert.ok(assets.length>=2,'Actual browser assets must be served');
+for(const asset of assets){const response=await fetch(LAB_ORIGIN+asset);assert.equal(response.status,200,asset);await response.arrayBuffer();}
 const resultCounts=[];
 const robot='fixture-lab';
 for(const [i,l] of LESSONS.entries()){
@@ -41,5 +46,21 @@ for(const [body,h,expected] of [
 for(const p of ['/api/v1/robots','/modules','/live','/boot','/__visual_simulation/unknown']){
  const r=await fetch(LAB_ORIGIN+p,{headers});assert.equal(r.status,404,p);
 }
-const r=await post(JSON.stringify(valid));assert.equal(r.status,200);validateSimulationResult(await r.json(),valid,robot);
-console.log(JSON.stringify({actualHttp:true,lessonFrames:resultCounts,negativeCases:11,otherRoutesBlocked:5,recovery:true,physicalAuthority:false}));
+// Occupy the one slot with a partial request; ensure busy response and recovery.
+const held=http.request(runUrl,{method:'POST',headers:{...headers,'Content-Length':'1024'}});
+held.on('error',()=>{});held.write('[');
+let busy=false;
+try{
+ // Wait for the first request to reach the handler without relying on engine timing.
+ await new Promise(resolve=>setTimeout(resolve,200));
+ const occupied=await post(JSON.stringify(valid));busy=occupied.status===429;await occupied.text();
+ assert.equal(busy,true,'single slot must reject concurrent request');
+}finally{held.destroy();}
+let recovered=false;
+for(let attempt=0;attempt<10;attempt++){
+ const r=await post(JSON.stringify(valid));
+ if(r.status===429){await r.text();await new Promise(resolve=>setTimeout(resolve,100));continue;}
+ assert.equal(r.status,200);validateSimulationResult(await r.json(),valid,robot);recovered=true;break;
+}
+assert.equal(recovered,true);
+console.log(JSON.stringify({actualHttp:true,staticAssets:assets.length,lessonFrames:resultCounts,negativeCases:11,otherRoutesBlocked:5,busyAndRecovery:true,physicalAuthority:false}));

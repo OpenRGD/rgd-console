@@ -31,7 +31,7 @@ function relativeTime(frame:DirectorFrame,first:DirectorFrame){
   return ((frame.now_monotonic_ms-first.now_monotonic_ms)/1000).toFixed(3)+' s';
 }
 
-export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simulation:SimulationRun|null}){
+export function VisualDirectorTimeline({robotId,simulation,visible,onEditSequence}:{robotId:string;simulation:SimulationRun|null;visible:boolean;onEditSequence:()=>void}){
   const input=useRef<HTMLInputElement>(null);
   const revision=useRef(0);
   const [frames,setFrames]=useState<DirectorFrame[]>([]);
@@ -49,22 +49,23 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
   useEffect(()=>{
     if(simulation){
       revision.current+=1;source.current='simulation';
-      setFrames(simulation.frames);setIndex(0);setPlaying(simulation.frames.length>1);
+      setFrames(simulation.frames);setIndex(0);setPlaying(simulation.frames.length>1&&visible);
       setFilename('');setDemoLabel(null);setRunLabel(simulation.title);setLoading(false);setError('');
     }else if(source.current==='simulation'){
       revision.current+=1;source.current='none';
       setPlaying(false);setFrames([]);setIndex(0);setRunLabel(null);setError('');
     }
   },[simulation]);
+  useEffect(()=>{if(!visible)setPlaying(false);},[visible]);
   useEffect(()=>{
-    if(!playing||!frame||index>=frames.length-1)return;
+    if(!visible||!playing||!frame||index>=frames.length-1)return;
     const nextIndex=index+1;
     const timer=window.setTimeout(()=>{
       setIndex(nextIndex);
       if(nextIndex===frames.length-1)setPlaying(false);
     },playbackDelay(frame,frames[nextIndex],speed));
     return()=>window.clearTimeout(timer);
-  },[playing,frames,index,frame,speed]);
+  },[playing,frames,index,frame,speed,visible]);
 
   function clear(){
     revision.current+=1;source.current='none';setPlaying(false);setFrames([]);setIndex(0);
@@ -113,7 +114,7 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
   const gapCapped=frames.some((f,i)=>i>0&&(f.now_monotonic_ms-frames[i-1].now_monotonic_ms)/speed>MAX_PLAYBACK_GAP_MS);
   return <section id="expression-timeline" className="panel overflow-hidden scroll-mt-6" aria-label="Expression Timeline Studio">
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5 sm:p-6">
-      <div><p className="eyebrow flex items-center gap-2"><Clock size={16}/> Expression Director · 0.2C</p>
+      <div><p className="eyebrow flex items-center gap-2"><Clock size={16}/> Expression Director · 0.2D</p>
         <h2 className="mt-2 text-lg font-semibold">Expression Timeline Studio</h2>
         <p className="mt-2 max-w-3xl text-xs leading-6 text-muted">Riproduzione delle decisioni già calcolate dal motore Visual Feedback.
           La Console mostra i campioni originali, non genera nuovi eventi né interpreta una sessione live.</p></div>
@@ -143,7 +144,7 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
         {demoLabel&&<span className="text-amber-200">Demo separata · il profilo {robotId} non è cambiato</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <a href="#sequence-author" className="rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint">← Modifica sequenza</a>
+        <button type="button" onClick={onEditSequence} className="rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint">← Modifica sequenza</button>
         <button type="button" onClick={toggle} disabled={frames.length<2} className="inline-flex items-center gap-2 rounded-lg bg-mint px-4 py-2 text-xs font-semibold text-[#07141b] disabled:opacity-40">
           {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti questa traccia':'Riproduci questa traccia'}
         </button>
@@ -175,10 +176,10 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
         <span>Sessione: <code>{frame.session_id}</code></span><span>Gesto attivo: <code>{frame.active_gesture_id??'—'}</code></span><span>Terminato: <code>{frame.ended_gesture_id??'—'}</code></span>
       </div>
       <div className="ve-director-snapshot rounded-xl border border-line"><CompositionFrameView data={frame.composition}/></div>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="max-h-[360px] overflow-auto rounded-xl border border-line">
         <table className="w-full min-w-[710px] text-left text-xs">
           <caption className="border-b border-line p-3 text-left text-[11px] text-muted">Traccia originale · seleziona un frame</caption>
-          <thead className="bg-[#0b1722] text-muted"><tr>{['Frame','Tempo','Stato','Espressione','Decisione','Transizione','Ring'].map(h=><th key={h} scope="col" className="px-3 py-3">{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10 bg-[#0b1722] text-muted"><tr>{['Frame','Tempo','Stato','Espressione','Decisione','Transizione','Ring'].map(h=><th key={h} scope="col" className="px-3 py-3">{h}</th>)}</tr></thead>
           <tbody>{frames.map((f,i)=><tr key={f.sequence} className={'border-t border-line '+(i===index?'bg-mint/10':'')}>
             <td className="px-3 py-2"><button type="button" aria-current={i===index?'step':undefined} onClick={()=>select(i)} className="rounded-md border border-line px-2 py-1 font-mono text-mint">{f.sequence}</button></td>
             <td className="whitespace-nowrap px-3 py-2 font-mono">{relativeTime(f,frames[0])}</td>
@@ -189,6 +190,6 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
         </table>
       </div>
       <p className="text-[11px] text-amber-200">Anteprima statica di ogni campione, non prova di emissione fisica, autenticità o validità operativa. Nessuna modifica al catalogo o ai dispositivi.</p>
-    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted">Nessuna timeline caricata. Premi «Simula la sequenza» nell’editor per calcolare le carte correnti.</div>}
+    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted"><div><p>Nessuna timeline caricata.</p><button type="button" onClick={onEditSequence} className="mt-3 rounded-lg border border-mint/30 bg-mint/10 px-4 py-2 font-semibold text-mint">Torna a costruire la sequenza →</button></div></div>}
   </section>;
 }

@@ -18,11 +18,18 @@ const server=http.createServer(async(req,res)=>{
  if(req.headers.host!==LAB_HOST){res.writeHead(403);res.end();return;}
  try{
   if(req.url?.startsWith('/__visual_simulation/')){await simulation(req,res);return;}
-  const path=new URL(req.url??'/', 'http://'+LAB_HOST).pathname;
+  const rawPath=(req.url??'').split('?')[0];
   if(!['GET','HEAD'].includes(req.method??'')||
-     !(path==='/visual-effects'||path==='/favicon.ico'||/^\/_next\/static\/[a-zA-Z0-9_./%~-]+$/.test(path))){
+     !(rawPath==='/visual-effects'||rawPath==='/favicon.ico'||
+       (/^\/_next\/static\/[a-zA-Z0-9_./~-]+$/.test(rawPath)&&
+         !rawPath.split('/').some(p=>p==='.'||p==='..')))){
    res.writeHead(404);res.end();return;
   }
+  // Discard routing/proxy headers before invoking Next; no arbitrary rewrite hints.
+  const safeHeaders=new Set(['host','accept','accept-language','accept-encoding','user-agent',
+    'cache-control','if-none-match','if-modified-since','range','referer']);
+  for(const key of Object.keys(req.headers))if(!safeHeaders.has(key))delete req.headers[key];
+  req.url=rawPath;
   await nextHandler(req,res);
  }catch{
   if(!res.headersSent)res.writeHead(500);

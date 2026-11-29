@@ -40,14 +40,15 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
  useEffect(()=>{
   if(!labAllowed(window.location.origin,process.env.NEXT_PUBLIC_RGD_VISUAL_LAB)){setLab('disabled');return;}
   const controller=new AbortController();
+  let disposed=false;
   const deadline=window.setTimeout(()=>controller.abort(),3000);
   setLab('checking');
-  checkSimulationLab(controller.signal).then(()=>{if(!controller.signal.aborted)setLab('ready');})
-   .catch(()=>{if(!disposed)setLab('offline');});
-  let disposed=false;
+  checkSimulationLab(controller.signal).then(()=>{if(!disposed&&!controller.signal.aborted)setLab('ready');})
+   .catch(()=>{if(!disposed)setLab('offline');})
+   .finally(()=>window.clearTimeout(deadline));
   return()=>{disposed=true;window.clearTimeout(deadline);controller.abort();};
  },[probe]);
- useEffect(()=>()=>{revision.current+=1;pending.current?.abort();},[]);
+ useEffect(()=>()=>{revision.current+=1;pending.current?.abort();pending.current=null;},[]);
  function invalidateRun(){
   pending.current?.abort();pending.current=null;setRunning(false);onSimulation(null);
  }

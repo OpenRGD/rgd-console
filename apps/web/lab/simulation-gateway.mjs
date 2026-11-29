@@ -88,7 +88,7 @@ export function createSimulationHandler(){
   try{
    let raw;
    try{raw=await readBody(req);}catch{json(res,400,{error:'invalid_input'});return;}
-   if(res.destroyed)return;
+   if(res.destroyed||req.aborted)return;
    try{json(res,200,{...STATUS,frames:await compute(raw,res)});}
    catch{json(res,422,{error:'simulation_rejected'});}
   }finally{busy=false;}

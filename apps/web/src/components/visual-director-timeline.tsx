@@ -176,10 +176,10 @@ export function VisualDirectorTimeline({robotId,simulation,visible,onEditSequenc
         <span>Sessione: <code>{frame.session_id}</code></span><span>Gesto attivo: <code>{frame.active_gesture_id??'—'}</code></span><span>Terminato: <code>{frame.ended_gesture_id??'—'}</code></span>
       </div>
       <div className="ve-director-snapshot rounded-xl border border-line"><CompositionFrameView data={frame.composition}/></div>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="max-h-[360px] overflow-auto rounded-xl border border-line">
         <table className="w-full min-w-[710px] text-left text-xs">
           <caption className="border-b border-line p-3 text-left text-[11px] text-muted">Traccia originale · seleziona un frame</caption>
-          <thead className="bg-[#0b1722] text-muted"><tr>{['Frame','Tempo','Stato','Espressione','Decisione','Transizione','Ring'].map(h=><th key={h} scope="col" className="px-3 py-3">{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10 bg-[#0b1722] text-muted"><tr>{['Frame','Tempo','Stato','Espressione','Decisione','Transizione','Ring'].map(h=><th key={h} scope="col" className="px-3 py-3">{h}</th>)}</tr></thead>
           <tbody>{frames.map((f,i)=><tr key={f.sequence} className={'border-t border-line '+(i===index?'bg-mint/10':'')}>
             <td className="px-3 py-2"><button type="button" aria-current={i===index?'step':undefined} onClick={()=>select(i)} className="rounded-md border border-line px-2 py-1 font-mono text-mint">{f.sequence}</button></td>
             <td className="whitespace-nowrap px-3 py-2 font-mono">{relativeTime(f,frames[0])}</td>

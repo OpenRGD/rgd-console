@@ -95,24 +95,19 @@ function StudioWorkspace({robotId}:{robotId:string}) {
   const [tab,setTab]=useState<WorkspaceTab>('lab');
   const [labTab,setLabTab]=useState<LabTab>('edit');
   const [diagnosticTab,setDiagnosticTab]=useState<DiagnosticTab>('composition');
-  function focusLabResult(){
+  function focusTab(prefix:string,id:string){
     window.requestAnimationFrame(()=>{
-      const lab=document.getElementById('studio-panel-lab');
-      const result=document.getElementById('lab-panel-result');
-      if(lab&&!lab.hidden&&result&&!result.hidden){
-        document.getElementById('lab-tab-result')?.focus({preventScroll:true});
-        document.getElementById('visual-workspace-nav')?.scrollIntoView({block:'start'});
-      }
+      const target=document.getElementById(prefix+'-tab-'+id);
+      if(!target||target.getAttribute('aria-selected')!=='true'||target.getClientRects().length===0)return;
+      target.focus({preventScroll:true});
+      document.getElementById('visual-workspace-top')?.scrollIntoView({block:'start'});
     });
   }
-  function showLabResult(){setLabTab('result');focusLabResult();}
-  function showLabEditor(){
-    setLabTab('edit');
-    window.requestAnimationFrame(()=>{
-      document.getElementById('lab-tab-edit')?.focus({preventScroll:true});
-      document.getElementById('visual-workspace-nav')?.scrollIntoView({block:'start'});
-    });
-  }
+  function selectTab(next:WorkspaceTab){setTab(next);focusTab('studio',next);}
+  function selectLabTab(next:LabTab){setLabTab(next);focusTab('lab',next);}
+  function selectDiagnosticTab(next:DiagnosticTab){setDiagnosticTab(next);focusTab('diagnostic',next);}
+  function showLabResult(){selectLabTab('result');}
+  function showLabEditor(){selectLabTab('edit');}
   // A draft change or new simulation request invalidates every previous trace,
   // including an imported result or fixed demo. Remount cancels player timers
   // and outstanding file reads even when simulation was already null.
@@ -317,8 +312,9 @@ function StudioWorkspace({robotId}:{robotId:string}) {
     </div>
 
     <main className="mx-auto max-w-[1560px] px-5 py-8 md:px-10">
+      <div id="visual-workspace-top" aria-hidden="true"/>
       <div id="visual-workspace-nav" className="ve-workspace-nav">
-        <StudioTabs prefix="studio" label="Sezioni Visual Studio" items={WORKSPACE_TABS} value={tab} onChange={setTab}/>
+        <StudioTabs prefix="studio" label="Sezioni Visual Studio" items={WORKSPACE_TABS} value={tab} onChange={selectTab}/>
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 pt-3 text-xs text-muted">
           <p>{WORKSPACE_TABS.find(item=>item.id===tab)?.description}</p>
           <span>Profilo: <strong className="font-mono text-slate-200">{robotId}</strong> · bozze in memoria</span>
@@ -327,7 +323,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
 
       <StudioPanel prefix="studio" id="lab" active={tab==='lab'}>
         <div className="mb-4 rounded-xl border border-line bg-[#0d1721] p-2">
-          <StudioTabs prefix="lab" label="Fasi del laboratorio" items={LAB_TABS} value={labTab} onChange={setLabTab}/>
+          <StudioTabs prefix="lab" label="Fasi del laboratorio" items={LAB_TABS} value={labTab} onChange={selectLabTab}/>
         </div>
         <StudioPanel prefix="lab" id="edit" active={labTab==='edit'}>
           <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}/>
@@ -381,7 +377,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="text-sm font-semibold">Sfoglia le espressioni</h2>
             <p className="mt-1 text-xs text-muted">Seleziona una scena per vederla nel simulatore, poi apri l'editor per modificarla e associarla alla bozza.</p></div>
-          <button type="button" onClick={()=>setTab('eyes')} className="text-xs font-semibold text-mint hover:underline">Apri editor occhi →</button>
+          <button type="button" onClick={()=>selectTab('eyes')} className="text-xs font-semibold text-mint hover:underline">Apri editor occhi →</button>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Object.entries(profile.scenes).flatMap(([name, sceneTargets]) => {
@@ -508,18 +504,18 @@ function StudioWorkspace({robotId}:{robotId:string}) {
       <StudioPanel prefix="studio" id="eyes" active={tab==='eyes'}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <span>Scena selezionata nella bozza: <strong className="font-mono text-slate-200">{activeScene}</strong></span>
-          <button type="button" className="rounded-lg border border-line px-3 py-2 text-mint" onClick={()=>setTab('scenes')}>Cambia scena e regole →</button>
+          <button type="button" className="rounded-lg border border-line px-3 py-2 text-mint" onClick={()=>selectTab('scenes')}>Cambia scena e regole →</button>
         </div>
         <ExpressiveEyesStudio key={profile.robot_id} targetRobotId={profile.robot_id} stageInScene={stageExpressionInScene}
           selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/>
       </StudioPanel>
       <StudioPanel prefix="studio" id="catalog" active={tab==='catalog'}>
         <ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/>
-        <div className="mt-3 text-xs text-muted">Per importare un profilo con il repertorio nella bozza, apri <button type="button" className="font-semibold text-mint hover:underline" onClick={()=>setTab('scenes')}>Scene e regole</button>.</div>
+        <div className="mt-3 text-xs text-muted">Per importare un profilo con il repertorio nella bozza, apri <button type="button" className="font-semibold text-mint hover:underline" onClick={()=>selectTab('scenes')}>Scene e regole</button>.</div>
       </StudioPanel>
       <StudioPanel prefix="studio" id="diagnostics" active={tab==='diagnostics'}>
         <div className="mb-4 rounded-xl border border-line bg-[#0d1721] p-2">
-          <StudioTabs prefix="diagnostic" label="Viste diagnostiche" items={DIAGNOSTIC_TABS} value={diagnosticTab} onChange={setDiagnosticTab}/>
+          <StudioTabs prefix="diagnostic" label="Viste diagnostiche" items={DIAGNOSTIC_TABS} value={diagnosticTab} onChange={selectDiagnosticTab}/>
         </div>
         <StudioPanel prefix="diagnostic" id="composition" active={diagnosticTab==='composition'}>
           <EyeCompositionPreview key={profile.robot_id} robotId={profile.robot_id}/>

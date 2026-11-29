@@ -1,0 +1,5 @@
+/* Playback renders the exact selected snapshot. No extra decorative motion. */
+.ve-director-snapshot .ve-iris-breathe,
+.ve-director-snapshot .ve-iris-scan {
+  animation: none !important;
+}

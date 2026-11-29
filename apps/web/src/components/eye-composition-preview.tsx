@@ -40,11 +40,6 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
     }
   };
 
-  const style = {
-    '--ve-color':data?.ring_intent.color ?? '#223244',
-    opacity:data?data.ring_intent.brightness/100:0.2,
-  } as CSSProperties;
-
   return <section className="panel overflow-hidden" aria-label="Eye Composition Preview">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5 sm:p-6">
       <div>
@@ -84,7 +79,17 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
       ? <div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-slate-400">
           Nessuna composizione caricata. Le scene dello Studio rimangono indipendenti.
         </div>
-      : <div className="space-y-5 p-5 sm:p-6">
+      : <CompositionFrameView data={data}/>}
+  </section>;
+}
+
+/** Shared static-frame renderer; same eye and ring view for both readers. */
+export function CompositionFrameView({data}:{data:CompositionResult}){
+  const style = {
+    '--ve-color':data.ring_intent.color,
+    opacity:data.ring_intent.brightness/100,
+  } as CSSProperties;
+  return <div className="space-y-5 p-5 sm:p-6">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-line p-3"><div className="eyebrow">FASE FUNZIONALE</div><p className="mt-2 text-sm font-semibold">{data.functional_scene}</p></div>
             <div className="rounded-xl border border-line p-3"><div className="eyebrow">DISPLAY OCCHI</div><p className="mt-2 text-sm font-semibold">{data.eyes_scene}</p></div>
@@ -131,6 +136,5 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
               {data.reasons.length > 0 && <p className="mt-1 text-slate-300">Motivi: {data.reasons.join(', ')}</p>}
             </div>
           </div>
-        </div>}
-  </section>;
+        </div>;
 }

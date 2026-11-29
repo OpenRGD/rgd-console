@@ -287,7 +287,8 @@ test('v0.4B calibration inspection is only an operator-triggered, no-motion brid
 test('v0.4B frontend separates nominal declarations from physical observations', () => {
   const ui = file('apps/web/src/components/calibration-inspector.tsx');
   const manager = file('apps/web/src/components/module-manager.tsx');
-  assert.match(manager, /<CalibrationInspector ready \/>/);
+  assert.match(manager, /<CalibrationInspector ready=\{/);
+  assert.match(manager, /CAL_PINS\[v\]/);
   assert.match(ui, /current_robot_position_observed === false/);
   assert.match(ui, /physical_drift_evaluated === false/);
   assert.match(ui, /apiWrite<CalibrationInspection>/);

@@ -51,5 +51,13 @@
     "mode": "offline_read_only",
     "lock": "release/periph-consumer-pin.json",
     "runtime_activation": false
+  },
+  "calibration_versioned": {
+    "status": "candidate_private_catalog_only",
+    "legacy": "81700401e2fa6d370a86b6c1f5a48802bc5f1fc7",
+    "candidate": "292d42aab5e04392b736693233811734bffb603e",
+    "report_version": "0.2.0",
+    "registry_published_candidate": false,
+    "auto_fallback": false
   }
 }

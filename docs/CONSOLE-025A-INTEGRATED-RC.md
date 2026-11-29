@@ -38,3 +38,7 @@ The RC includes an offline-only Peripherals panel. See [consumer and cutover bou
 ## Lab persistence gate (28 November)
 
 Earlier lab smoke reached all nine HTTP pages but first model import returned HTTP 500. The shared fresh-volume initialization ordering was ambiguous: Boot Manager also mounted the API's workspace read-only. The lab now uses no-copy on that read-only mount, orders API before Boot Manager, and verifies the API container UID and workspace writability before seeding. The API remains non-root, no permission broadening or production volume change. CI must prove the import path; the exact cause of the old HTTP 500 was not logged, so do not claim confirmed resolution until rerun. Error messages now classify bounded API error codes/permission failures without raw payloads or paths.
+
+## CAL-CONSOLE-021D4C
+
+Separate version-aware passive route and cache, exact 0.2.0/0.2.1 source pins. Legacy v0.4b stays 0.2.0. Candidate 0.2.1 is not registered in the deployed catalog; no implicit installation or fallback. See [version-aware integration](CAL-CONSOLE-021D4C.md). Lab gateway install block unchanged.

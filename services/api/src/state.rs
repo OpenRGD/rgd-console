@@ -318,6 +318,53 @@ impl AppState {
         Some(result)
     }
 
+    // Separate cache namespace; never relabel, migrate or overwrite legacy v0.4b.
+    async fn versioned_calibration_path(&self, robot_id: &str, version: &str) -> Option<(PathBuf, ImportedModel)> {
+        crate::module_manager::cal_source_pin(version)?;
+        let robot = self.find_robot(robot_id).await?;
+        let model = self.find_model(&robot.rgd_model_id?).await?;
+        if !robot_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            || !model.model_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') { return None; }
+        let path = self.data_dir.join("calibration_versioned_previews").join(version)
+            .join(format!("{}--{}.json", robot_id, model.model_id));
+        Some((path, model))
+    }
+
+    fn versioned_preview_matches(report: &serde_json::Value, robot_id: &str, model: &ImportedModel, version: &str) -> bool {
+        report.get("schema_version").and_then(|v| v.as_str()) == Some(crate::module_manager::CAL_VERSIONED_WRAPPER)
+            && report.get("robot_id").and_then(|v| v.as_str()) == Some(robot_id)
+            && report.get("source_model_id").and_then(|v| v.as_str()) == Some(model.model_id.as_str())
+            && report.get("source_profile_sha256").and_then(|v| v.as_str()) == Some(model.source_sha256.as_str())
+            && report.get("source_integrity").and_then(|v| v.as_str()) == Some("canonical_not_verified")
+            && report.get("actuation_enabled").and_then(|v| v.as_bool()) == Some(false)
+            && report.get("physical_calibration_certified").and_then(|v| v.as_bool()) == Some(false)
+            && report.get("inspection").is_some_and(|v| crate::module_manager::versioned_identity(v, version))
+    }
+
+    pub async fn save_versioned_calibration_preview(&self, robot_id: &str, version: &str, report: &serde_json::Value) -> Result<(), String> {
+        let _guard = self.write_serial.lock().await;
+        let (target, model) = self.versioned_calibration_path(robot_id, version).await.ok_or("Versione o modello non ammesso")?;
+        if !Self::versioned_preview_matches(report, robot_id, &model, version) { return Err("Identità report non coerente".into()); }
+        let bytes = serde_json::to_vec_pretty(report).map_err(|e| e.to_string())?;
+        if bytes.len() > 4 * 1024 * 1024 + 16 * 1024 { return Err("Report troppo grande".into()); }
+        fs::create_dir_all(target.parent().ok_or("Cache non valida")?).map_err(|e| e.to_string())?;
+        let temp = target.with_extension("tmp");
+        // New cache only: exclusive temporary file, no following stale symlinks.
+        use std::io::Write;
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|e| e.to_string())?;
+        let result = (|| { file.write_all(&bytes)?; file.sync_all()?; fs::rename(&temp, &target) })();
+        if result.is_err() { let _ = fs::remove_file(&temp); }
+        result.map_err(|e| e.to_string())
+    }
+
+    pub async fn last_versioned_calibration_preview(&self, robot_id: &str, version: &str) -> Option<serde_json::Value> {
+        let (path, model) = self.versioned_calibration_path(robot_id, version).await?;
+        let meta = fs::symlink_metadata(&path).ok()?;
+        if !meta.file_type().is_file() || meta.len() > 4 * 1024 * 1024 + 16 * 1024 { return None; }
+        let report = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+        Self::versioned_preview_matches(&report, robot_id, &model, version).then_some(report)
+    }
+
     async fn commit_workspace(&self, updated: Workspace) -> Result<(), String> {
         fs::create_dir_all(self.data_dir.as_path()).map_err(|e| e.to_string())?;
         let path = self.data_dir.join("workspace.json");

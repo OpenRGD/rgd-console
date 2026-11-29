@@ -419,6 +419,16 @@ export interface CalibrationInspection {
   };
 }
 
+export type CalibrationVersion = '0.2.0' | '0.2.1';
+export type VersionedCalibrationInspection = Omit<CalibrationInspection,'schema_version'|'inspection'> & {
+  schema_version: 'console.calibration-inspection.versioned.v0.1-candidate';
+  inspection: Omit<CalibrationInspection['inspection'],'inspection_contract'|'module_version'> & {
+    inspection_contract: 'console.passive-calibration.versioned.v0.1-candidate';
+    module_version: CalibrationVersion;
+    source_commit: string;
+  };
+};
+
 /** A console boot report is a diagnostic, NEVER a physical runtime permit. */
 export type BootState = 'checking' | 'setup_required' | 'ready_non_actuating' | 'recovery_required' | 'validator_unavailable';
 export interface BootCheck { id: string; state: string; detail: string }

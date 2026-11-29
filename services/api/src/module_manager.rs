@@ -114,7 +114,29 @@ pub async fn job_status(job_id: &str) -> Result<Value, ManagerError> {
 
 /// Send only the previously imported ZIP bytes to the isolated, non-actuating
 /// Module Agent. No arbitrary executable/args/path is chosen by the caller.
+pub const CAL_VERSIONED_CONTRACT: &str = "console.passive-calibration.versioned.v0.1-candidate";
+pub const CAL_VERSIONED_WRAPPER: &str = "console.calibration-inspection.versioned.v0.1-candidate";
+pub fn cal_source_pin(version: &str) -> Option<&'static str> {
+    match version { "0.2.0" => Some("81700401e2fa6d370a86b6c1f5a48802bc5f1fc7"), "0.2.1" => Some("292d42aab5e04392b736693233811734bffb603e"), _ => None }
+}
+fn valid_sha256(value: Option<&Value>) -> bool {
+    value.and_then(Value::as_str).and_then(|s| s.strip_prefix("sha256:")).is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
+pub fn versioned_identity(body: &Value, version: &str) -> bool {
+    cal_source_pin(version).is_some_and(|pin| body.get("source_commit").and_then(Value::as_str) == Some(pin))
+        && body.get("module_id").and_then(Value::as_str) == Some("org.openrgd.calibration")
+        && body.get("module_version").and_then(Value::as_str) == Some(version)
+        && body.get("inspection_contract").and_then(Value::as_str) == Some(CAL_VERSIONED_CONTRACT)
+        && valid_sha256(body.get("binary_sha256"))
+}
 pub async fn inspect_calibration(zip_bytes: Vec<u8>) -> Result<Value, ManagerError> {
+    inspect_calibration_inner(zip_bytes, None).await
+}
+pub async fn inspect_calibration_versioned(zip_bytes: Vec<u8>, version: &str) -> Result<Value, ManagerError> {
+    if cal_source_pin(version).is_none() { return Err(ManagerError::new(StatusCode::UNPROCESSABLE_ENTITY, "Versione CAL non ammessa")); }
+    inspect_calibration_inner(zip_bytes, Some(version)).await
+}
+async fn inspect_calibration_inner(zip_bytes: Vec<u8>, version: Option<&str>) -> Result<Value, ManagerError> {
     if zip_bytes.is_empty() || zip_bytes.len() > 8 * 1024 * 1024 {
         return Err(ManagerError::new(StatusCode::PAYLOAD_TOO_LARGE, "Profilo ZIP oltre 8 MiB"));
     }
@@ -124,7 +146,8 @@ pub async fn inspect_calibration(zip_bytes: Vec<u8>) -> Result<Value, ManagerErr
         .timeout(Duration::from_secs(55))
         .build()
         .map_err(|_| ManagerError::new(StatusCode::SERVICE_UNAVAILABLE, "Client Module Agent non disponibile"))?;
-    let response = client.post(format!("{base}/internal/v1/calibration/inspect"))
+    let path = match version { Some(v) => format!("/internal/v1/calibration/versioned/{v}/inspect"), None => "/internal/v1/calibration/inspect".into() };
+    let response = client.post(format!("{base}{path}"))
         .header(reqwest::header::CONTENT_TYPE, "application/zip")
         .body(zip_bytes)
         .send().await
@@ -147,11 +170,15 @@ pub async fn inspect_calibration(zip_bytes: Vec<u8>) -> Result<Value, ManagerErr
         ));
     }
     let report = body.get("report").ok_or_else(|| ManagerError::new(StatusCode::BAD_GATEWAY, "Report CAL-0.2 mancante"))?;
-    let declared_only = body.get("inspection_contract").and_then(Value::as_str) == Some("console.passive-calibration.v0.4b")
+    let identity = match version {
+        Some(v) => versioned_identity(&body, v),
+        None => body.get("inspection_contract").and_then(Value::as_str) == Some("console.passive-calibration.v0.4b")
+            && body.get("module_version").and_then(Value::as_str) == Some("0.2.0")
+    };
+    let declared_only = identity
         && body.get("actuation_enabled").and_then(Value::as_bool) == Some(false)
         && body.get("physical_calibration_certified").and_then(Value::as_bool) == Some(false)
         && body.get("module_id").and_then(Value::as_str) == Some("org.openrgd.calibration")
-        && body.get("module_version").and_then(Value::as_str) == Some("0.2.0")
         && report.get("report_version").and_then(Value::as_str) == Some("0.2.0")
         && report.get("current_robot_position_observed").and_then(Value::as_bool) == Some(false)
         && report.get("physical_drift_evaluated").and_then(Value::as_bool) == Some(false)

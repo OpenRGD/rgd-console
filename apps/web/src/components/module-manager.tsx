@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowUpRight, Blocks, CheckCircle2, CloudDownload, Cpu, 
 import type { ModuleCatalog, ModuleInstallJob, ModuleManifest, RegistryEntry } from '@/lib/contracts';
 import { apiGet, apiWrite } from '@/lib/api';
 import { EmptyState, Panel, Pill, SectionHeading, StateBlock } from './ui';
-import { CalibrationInspector } from './calibration-inspector';
+import { CalibrationInspector, CAL_PINS } from './calibration-inspector';
 
 const JOB_KEY = 'openrgd.console.module-manager.active-job';
 const statusText: Record<string, string> = {
@@ -160,7 +160,7 @@ export function ModuleManager({ bundledModules }: { bundledModules: ModuleManife
       {!loading && catalog?.catalog.length === 0 && <EmptyState title="Nessun modulo distribuito" message="Il catalogo non dichiara versioni disponibili." />}
       {catalog && <div className="space-y-4 p-5 sm:p-6">{catalog.catalog.map(item => <RegistryModuleCard key={`${item.descriptor.id}:${item.descriptor.version}`} entry={item} onInstall={entry => { setInstallError(null); setSelected(entry); setTyped(''); }} disabled={Boolean(working)} />)}</div>}
     </Panel>
-    {catalog?.catalog.some(item => item.descriptor.id === 'org.openrgd.calibration' && item.installation.state === 'ready') && <CalibrationInspector ready />}
+    {catalog && <CalibrationInspector ready={catalog.catalog.some(item => item.descriptor.id === 'org.openrgd.calibration' && item.descriptor.version === '0.2.0' && item.installation.state === 'ready')} versions={(['0.2.0','0.2.1'] as const).filter(v=>catalog.catalog.some(item=>item.descriptor.id==='org.openrgd.calibration'&&item.descriptor.version===v&&item.descriptor.source.commit_sha===CAL_PINS[v]&&item.installation.state==='ready'))}/>}
     <div className="mt-6"><Panel title="Moduli interni della Console" subtitle="Registro separato da software distribuito esternamente">
       <div className="divide-y divide-line">{bundledModules.map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6"><div><p className="mono text-xs text-slate-200">{m.id}</p><p className="mt-1 text-[11px] text-muted">v{m.version} · {m.capabilities.join(', ') || 'nessuna capability attiva'}</p></div><Pill tone={m.status === 'installed' ? 'mint' : 'neutral'}>{m.status.replaceAll('_', ' ')}</Pill></div>)}</div>
     </Panel></div>

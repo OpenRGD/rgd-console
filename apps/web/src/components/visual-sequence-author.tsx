@@ -200,7 +200,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visibl
     <p className="mt-2 text-xs text-slate-200">{LEARNING_GUIDES[selected].question}</p>
     <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-5 text-muted">{LEARNING_GUIDES[selected].steps.map(step=><li key={step}>{step}</li>)}</ol>
     {previewFrames?<p role="status" className="mt-3 rounded-lg border border-line p-3 text-xs leading-5 text-mint">{tutorialFeedback(selected,previewFrames)?LEARNING_GUIDES[selected].success:LEARNING_GUIDES[selected].hint}</p>:<p className="mt-2 text-[11px] text-muted">Il riscontro appare dopo un calcolo reale della sequenza.</p>}
-   </details>
+   </details>}
    <div className="flex flex-wrap items-end gap-3 border-y border-line py-4">
     <label className="min-w-[200px] flex-1 text-xs text-muted">Nome della sequenza<input className={control} value={draft.title} maxLength={80} onChange={e=>{changed();setDraft(d=>({...d,title:e.target.value}));}}/></label>
     <button type="button" onClick={()=>setAdvanced(a=>!a)} aria-pressed={advanced} className={button}>{advanced?'Mostra controlli essenziali':'Mostra controlli avanzati'}</button>

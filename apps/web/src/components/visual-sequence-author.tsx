@@ -2,7 +2,8 @@
 
 import {useEffect,useRef,useState} from 'react';
 import type {ChangeEvent} from 'react';
-import {BookOpen,ChevronDown,ChevronUp,Copy,Download,Gamepad2,Plus,Trash2,Upload} from 'lucide-react';
+import {BookOpen,ChevronDown,ChevronUp,Copy,Download,Gamepad2,Play,Plus,Trash2,Upload} from 'lucide-react';
+import {checkSimulationLab,labAllowed,simulateSequence,type SimulationRun} from '@/lib/visual-simulation-client';
 import {buildDirectorSteps,changePhase,GESTURE_OPTIONS,lessonDraft,LESSONS,MAX_DRAFT_ROWS,MAX_INPUT_BYTES,MIC_OPTIONS,newDraft,newRow,PHASE_OPTIONS,readDraft,validateDraft} from '@/lib/visual-sequence-author';
 import type {DraftRow,Gesture,LessonId,Mic,Phase,RequestMode,SampleMode} from '@/lib/visual-sequence-author';
 
@@ -22,7 +23,7 @@ function SampleSelect({label,value,onChange,first}:{label:string;value:SampleMod
   <option value="sample">Nuovo campione sintetico</option><option value="repeat" disabled={first}>Ripeti il precedente (stesso timestamp)</option><option value="missing">Assente</option>
  </select></label>;
 }
-export function VisualSequenceAuthor({robotId}:{robotId:string}){
+export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSimulation:(run:SimulationRun|null)=>void}){
  const [draft,setDraft]=useState(()=>lessonDraft(robotId,'hello'));
  const [selected,setSelected]=useState<LessonId|null>('hello');
  const [advanced,setAdvanced]=useState(false);
@@ -32,8 +33,25 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
  const [loading,setLoading]=useState(false);
  const input=useRef<HTMLInputElement>(null);
  const revision=useRef(0);
- useEffect(()=>()=>{revision.current+=1;},[]);
- function changed(){revision.current+=1;setLoading(false);setExported(false);setMessage('');setError('');}
+ const pending=useRef<AbortController|null>(null);
+ const [lab,setLab]=useState<'checking'|'ready'|'offline'|'disabled'>('checking');
+ const [running,setRunning]=useState(false);
+ const [probe,setProbe]=useState(0);
+ useEffect(()=>{
+  if(!labAllowed(window.location.origin,process.env.NEXT_PUBLIC_RGD_VISUAL_LAB)){setLab('disabled');return;}
+  const controller=new AbortController();
+  const deadline=window.setTimeout(()=>controller.abort(),3000);
+  setLab('checking');
+  checkSimulationLab(controller.signal).then(()=>{if(!controller.signal.aborted)setLab('ready');})
+   .catch(()=>{if(!disposed)setLab('offline');});
+  let disposed=false;
+  return()=>{disposed=true;window.clearTimeout(deadline);controller.abort();};
+ },[probe]);
+ useEffect(()=>()=>{revision.current+=1;pending.current?.abort();},[]);
+ function invalidateRun(){
+  pending.current?.abort();pending.current=null;setRunning(false);onSimulation(null);
+ }
+ function changed(){revision.current+=1;invalidateRun();setLoading(false);setExported(false);setMessage('');setError('');}
  function edit(i:number,patch:Partial<DraftRow>){
   changed();setDraft(d=>({...d,rows:d.rows.map((r,j)=>j===i?{...r,...patch}:r)}));
  }
@@ -71,7 +89,7 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
  async function load(event:ChangeEvent<HTMLInputElement>){
   const file=event.target.files?.[0];event.target.value='';if(!file)return;
   if(!window.confirm('Aprire una bozza e sostituire quella corrente?'))return;
-  const token=++revision.current;setLoading(true);setError('');setMessage('');
+  invalidateRun();const token=++revision.current;setLoading(true);setError('');setMessage('');
   try{
    if(file.size<1||file.size>MAX_INPUT_BYTES)throw new Error('size');
    const parsed=readDraft(await file.text(),robotId);
@@ -87,6 +105,27 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
    setExported(true);setError('');setMessage('Input esportato! Ora usa il motore Python e importa il risultato nella timeline.');
   }catch(e){setError(e instanceof Error?e.message:'Sequenza non valida.');}
  }
+ async function runSimulation(){
+  if(lab!=='ready'||pending.current||loading)return;
+  const token=++revision.current;
+  const controller=new AbortController();pending.current=controller;
+  const deadline=window.setTimeout(()=>controller.abort(),15000);
+  setRunning(true);setError('');setMessage('');onSimulation(null);
+  try{
+   const session=Array.from(window.crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   const steps=buildDirectorSteps(draft,session);
+   const frames=await simulateSequence(steps,robotId,controller.signal);
+   if(token!==revision.current||controller.signal.aborted)return;
+   onSimulation({title:draft.title,frames});setMessage('Sequenza elaborata. Guarda il risultato nella timeline!');
+   window.requestAnimationFrame(()=>{if(token===revision.current)document.getElementById('expression-timeline')?.scrollIntoView({block:'start'});});
+  }catch(e){
+   if(token===revision.current)setError(controller.signal.aborted?'Simulazione interrotta o scaduta. Riprova.':e instanceof Error?e.message:'Simulazione non disponibile.');
+  }finally{
+   window.clearTimeout(deadline);
+   if(pending.current===controller){pending.current=null;setRunning(false);}
+  }
+ }
+ function cancelSimulation(){revision.current+=1;invalidateRun();setMessage('Simulazione annullata. La bozza è conservata.');setError('');}
  async function copyCommand(){
   try{await navigator.clipboard.writeText(COMMAND);setMessage('Comando copiato. Eseguilo nella repository Visual Feedback, con il file input nella stessa cartella.');}
   catch{setMessage('Copia manualmente il comando qui sotto.');}
@@ -97,7 +136,7 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
  return <section id="sequence-author" aria-label="Laboratorio sequenze espressive" className="panel overflow-hidden scroll-mt-6">
   <header className="border-b border-line p-5 sm:p-6">
    <div className="flex flex-wrap items-start justify-between gap-3">
-    <div><p className="eyebrow flex items-center gap-2"><Gamepad2 size={16}/> Expression Director · 0.2B</p>
+    <div><p className="eyebrow flex items-center gap-2"><Gamepad2 size={16}/> Expression Director · 0.2C</p>
      <h2 className="mt-2 text-xl font-semibold">Laboratorio delle espressioni</h2>
      <p className="mt-2 max-w-3xl text-xs leading-6 text-muted">Crea una piccola storia: scegli cosa succede, quando succede e quale gesto vuoi chiedere. Non serve conoscere il JSON.</p></div>
     <span className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-semibold text-amber-200">GIOCO DIDATTICO · SOLO SIMULAZIONE</span>
@@ -105,7 +144,7 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
    <div className="mt-5 grid gap-2 sm:grid-cols-3">
     <div className="rounded-xl border border-mint/30 bg-mint/5 p-3"><p className="font-semibold text-mint">1 · Scegli</p><p className="mt-1 text-xs leading-5 text-muted">Parti da una lezione o da una sequenza vuota.</p></div>
     <div className="rounded-xl border border-line p-3"><p className="font-semibold">2 · Costruisci</p><p className="mt-1 text-xs leading-5 text-muted">Aggiungi i passaggi, i tempi e le richieste di gesto.</p></div>
-    <div className="rounded-xl border border-line p-3"><p className="font-semibold">3 · Scopri</p><p className="mt-1 text-xs leading-5 text-muted">Esporta, elabora con Visual Feedback e riproduci il risultato.</p></div>
+    <div className="rounded-xl border border-line p-3"><p className="font-semibold">3 · Scopri</p><p className="mt-1 text-xs leading-5 text-muted">Premi Simula nel laboratorio locale, oppure esporta per l’elaborazione offline.</p></div>
    </div>
   </header>
   <div className="space-y-5 p-5 sm:p-6">
@@ -121,6 +160,18 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
     <button type="button" onClick={save} className={button}><Download size={14}/> Salva bozza</button>
     <button type="button" onClick={()=>input.current?.click()} className={button}><Upload size={14}/> Apri bozza</button>
     <input ref={input} type="file" accept=".json,application/json" className="sr-only" aria-label="Apri bozza sequenza JSON" onChange={load}/>
+   </div>
+   <div className="rounded-xl border border-mint/30 bg-mint/5 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+     <div><p className="text-sm font-semibold">{lab==='ready'?'Motore Python pronto':lab==='checking'?'Controllo motore…':'Modalità offline'}</p>
+      <p className="mt-1 text-xs leading-5 text-muted">{lab==='ready'?'Ogni simulazione usa il Director originale. Non comanda alcun dispositivo.':lab==='offline'?'Il laboratorio non risponde. Puoi riprovare o usare le demo e l’export.':lab==='disabled'?'Le demo e l’export funzionano qui; per simulare direttamente apri il laboratorio locale dedicato.':'Verifica del collegamento al laboratorio locale.'}</p></div>
+     <div className="flex flex-wrap gap-2">
+      {lab==='offline'&&<button type="button" className={button} onClick={()=>setProbe(n=>n+1)}>Riprova collegamento</button>}
+      {running?<button type="button" className={button} onClick={cancelSimulation}>Annulla</button>:<button type="button" disabled={lab!=='ready'||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={runSimulation}><Play size={16}/> Simula la sequenza</button>}
+      {running&&<span role="status" className="self-center text-xs text-mint">Director al lavoro…</span>}
+     </div>
+    </div>
+    {error&&<p className="mt-2 text-xs text-rose-200" role="alert">{error}</p>}
    </div>
    <p className="text-xs leading-5 text-muted">Profilo: <strong className="text-slate-200">{robotId}</strong> · {draft.rows.length}/{MAX_DRAFT_ROWS} passaggi. Le carte descrivono richieste e fatti inventati, non il risultato dell’arbitraggio. Le durate dei gesti appartengono al repertorio Visual Feedback.</p>
    <div className="space-y-3">{draft.rows.map((r,i)=>{
@@ -186,12 +237,12 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
     </div></details>
    <div className="rounded-xl border border-mint/30 bg-mint/5 p-4 sm:p-5">
     <h3 className="text-sm font-semibold">Pronto a scoprire il risultato?</h3>
-    <p className="mt-2 text-xs leading-5 text-muted">La bozza è soltanto in memoria. Il pulsante esporta i campioni sintetici per una nuova sessione offline; non avvia il robot o il Director.</p>
+    <p className="mt-2 text-xs leading-5 text-muted">La bozza è in memoria. Simula per elaborarla nel laboratorio locale e riprodurre il risultato; esporta per usare il Director offline separatamente. Nessuna operazione sul robot.</p>
     {validation&&<p role="alert" className="mt-3 text-xs text-amber-200">{validation}</p>}
-    <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={!!validation||loading} className={primary+' disabled:opacity-40'} onClick={exportInput}><Download size={15}/> Esporta input per il Director</button>
+    <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={lab!=='ready'||running||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={runSimulation}><Play size={16}/> {running?'Elaborazione…':'Simula e riproduci'}</button><button type="button" disabled={!!validation||loading} className={primary+' disabled:opacity-40'} onClick={exportInput}><Download size={15}/> Esporta input per il Director</button>
      <a href="#expression-timeline" className={button}>Vai alla riproduzione ↓</a></div>
     <details open={exported||undefined} className="mt-4 rounded-lg border border-line p-3">
-     <summary className="cursor-pointer text-xs font-semibold">Come elaborare il file (una riga nel terminale)</summary>
+     <summary className="cursor-pointer text-xs font-semibold">Alternativa offline · elaborazione manuale</summary>
      <p className="mt-2 text-xs leading-5 text-muted">Nella checkout di Visual Feedback con Director v0.1, posiziona il file {INPUT_NAME} nella cartella corrente (oppure indica il suo percorso reale). Esegui questo comando, poi importa {RESULT_NAME} nella sezione Expression Timeline Studio.</p>
      <pre className="mt-3 overflow-x-auto rounded-lg bg-[#09111c] p-3 text-[11px] text-slate-200">{COMMAND}</pre>
      <button type="button" className={button+' mt-2'} onClick={copyCommand}><Copy size={14}/> Copia comando</button>

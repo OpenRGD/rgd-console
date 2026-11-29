@@ -13,6 +13,7 @@ import type { EyeExpression } from './expressive-eyes';
 import { ExpressionCatalogManager } from './expression-catalog-manager';
 import { EyeCompositionPreview } from './eye-composition-preview';
 import { VisualDirectorTimeline } from './visual-director-timeline';
+import { VisualSequenceAuthor } from './visual-sequence-author';
 import { createEmptyDraft,validCompleteDraft,validKey,type StudioProfile,type Zone,type LightEffect,type LightTarget,type EyeTarget,type Target } from '@/lib/visual-studio-profile';
 import { validPreviewRobot,parseVisualJson } from '@/lib/visual-json';
 import { VisualStatusPreview } from './visual-status-preview';
@@ -420,6 +421,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/></div>
       <div className="mt-8"><ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/></div>
       <div className="mt-8"><EyeCompositionPreview key={profile.robot_id} robotId={profile.robot_id}/></div>
+      <div className="mt-8"><VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id}/></div>
       <div className="mt-8"><VisualDirectorTimeline key={profile.robot_id} robotId={profile.robot_id}/></div>
       <div className="mt-8"><VisualStatusPreview/></div>
       <p role="status" className="mt-6 text-xs text-slate-400">{message}</p>

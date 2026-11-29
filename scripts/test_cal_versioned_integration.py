@@ -101,6 +101,9 @@ def main():
         new,new_root,new_binary=helper.install(catalog,prefix,NEW,env)
         original_old=helper.tree_hashes(old_root)
         original_new=helper.tree_hashes(new_root)
+        source_only_prefix=work/'source-only-prefix'
+        source_only=helper.registry_cli(catalog,'install',MODULE,'--version',NEW,'--prefix',str(source_only_prefix),env=env)
+        require(source_only['status']=='source_only','Expected actual source-only installation')
         # Fresh process, no Git/Cargo on PATH. Not a network namespace.
         empty=work/'no-tools';empty.mkdir()
         runtime_env={**env,'PATH':str(empty),'PYTHONPATH':str(catalog),'PYTHONDONTWRITEBYTECODE':'1'}
@@ -108,9 +111,9 @@ def main():
                  'CONSOLE_ROBOTS_FILE':str(ROOT/'deploy/rc-lab/robots.json'),
                  'CONSOLE_MODULES_FILE':str(ROOT/'.github/fixtures/modules.json'),
                  'CONSOLE_MODULE_AGENT_URL':'http://127.0.0.1:8090','CONSOLE_IMU_INGEST_TOKEN':'','CONSOLE_IMU_ALLOWED_ROBOT_IDS':'','CONSOLE_ALLOWED_ORIGINS':''}
-        def agent(source):
+        def agent(source, installed_prefix=prefix):
             directory=source/'services/module-agent'
-            return process([sys.executable,'-B','-c','from pathlib import Path;from server import serve;serve(bind="127.0.0.1",port=8090,prefix=Path('+repr(str(prefix))+'))'],
+            return process([sys.executable,'-B','-c','from pathlib import Path;from server import serve;serve(bind="127.0.0.1",port=8090,prefix=Path('+repr(str(installed_prefix))+'))'],
                            {**runtime_env,'PYTHONPATH':str(directory)+os.pathsep+str(catalog)},work,work/'agent.log',8090,'/internal/v1/healthz')
         sys.path.insert(0,str(ROOT/'services/module-agent'))
         from calibration_contract import validator_for
@@ -144,6 +147,18 @@ def main():
                 request(8090,'/internal/v1/calibration/versioned/0.2.0/inspect',blob(cr_case),'application/zip',422)
                 result=request(8090,'/internal/v1/calibration/versioned/0.2.1/inspect',blob(cr_case),'application/zip')
                 require(result['module_version']==NEW and result['report']['source_digests'][0]['raw_file_sha256']==sha(cr_case),'Version-specific CR policy')
+                # Wrong private descriptor pin must fail before executable resolution.
+                descriptor=catalog/'registry/modules'/MODULE/(NEW+'.json')
+                descriptor_bytes=descriptor.read_bytes()
+                wrong=json.loads(descriptor_bytes)
+                wrong['source']['commit_sha']=old['source_commit']
+                descriptor.write_text(json.dumps(wrong),encoding='utf-8')
+                try:
+                    error=versioned(NEW,422)
+                    require('CAL_DESCRIPTOR_NOT_ADMITTED' in error['message'],'Wrong descriptor did not fail at admission')
+                    require(last(NEW)==new_report,'Wrong descriptor modified cache')
+                finally:descriptor.write_bytes(descriptor_bytes)
+                require(helper.tree_hashes(new_root)==original_new,'New installation changed before tamper')
                 # Tamper disposable executable, refuse and preserve both cache rows.
                 new_binary.write_bytes(b'SYNTHETIC_TEST_TAMPER')
                 versioned(NEW,422)
@@ -158,6 +173,12 @@ def main():
             with process([str(a.api.resolve())],api_env,work,work/'api-restart.log',8198,'/healthz'):
                 require(request(8198,path+'/versioned/'+NEW+'/last')==new_report,'Cache restart mismatch')
                 require(request(8198,path+'/last')==legacy,'Legacy cache restart mismatch')
+        # Actual source-only install in a different private prefix; no fallback.
+        with agent(ROOT,source_only_prefix):
+            with process([str(a.api.resolve())],api_env,work,work/'api-source-only.log',8198,'/healthz'):
+                request(8198,path+'/versioned/'+NEW+'/inspect',json_bytes({'module_id':MODULE,'module_version':NEW}),expected=422)
+                require(request(8198,path+'/versioned/'+NEW+'/last')==new_report,'Source-only changed cache')
+        print('PASS wrong descriptor and real source-only installation rejected, no implicit fallback',flush=True)
         # Mixed image: new API cannot silently invoke old Agent's legacy route.
         with agent(a.old_console.resolve()):
             with process([str(a.api.resolve())],api_env,work,work/'api-mixed.log',8198,'/healthz'):

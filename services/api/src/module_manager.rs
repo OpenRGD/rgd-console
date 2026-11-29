@@ -212,6 +212,47 @@ mod tests {
         }
     }
     #[test]
+    fn versioned_calibration_response_rejects_mixed_identity_and_authority() {
+        let report = serde_json::json!({
+            "report_version":"0.2.0", "current_robot_position_observed":false,
+            "physical_drift_evaluated":false, "claims_physical_calibration_certified":false,
+            "export_preview":null, "profile_id":null, "profile_state":null, "profile_binding":"no_profile",
+            "coverage":{"saved_evidence_fields":0}, "parameters":[]
+        });
+        let body = serde_json::json!({
+            "inspection_contract":CAL_VERSIONED_CONTRACT,
+            "module_id":"org.openrgd.calibration", "module_version":"0.2.1",
+            "source_commit":cal_source_pin("0.2.1").unwrap(),
+            "binary_sha256":format!("sha256:{}", "a".repeat(64)),
+            "actuation_enabled":false,"physical_calibration_certified":false,
+            "evidence_class":"declared_profile_only_not_physical_observation","report":report
+        });
+        assert!(valid_calibration_payload(&body, Some("0.2.1")));
+        assert!(!valid_calibration_payload(&body, Some("0.2.0")));
+        assert!(!valid_calibration_payload(&body, None));
+        for (key,value) in [
+            ("inspection_contract",serde_json::json!("console.passive-calibration.v0.4b")),
+            ("source_commit",serde_json::json!(cal_source_pin("0.2.0").unwrap())),
+            ("module_version",serde_json::json!("0.2.0")),
+            ("binary_sha256",serde_json::json!("sha256:invalid")),
+            ("actuation_enabled",serde_json::json!(true))
+        ] {
+            let mut bad=body.clone(); bad[key]=value;
+            assert!(!valid_calibration_payload(&bad,Some("0.2.1")), "accepted bad {key}");
+        }
+        let mut legacy=body.clone();
+        legacy["inspection_contract"]=serde_json::json!("console.passive-calibration.v0.4b");
+        legacy["module_version"]=serde_json::json!("0.2.0");
+        legacy.as_object_mut().unwrap().remove("source_commit");
+        assert!(valid_calibration_payload(&legacy,None));
+        assert!(!valid_calibration_payload(&legacy,Some("0.2.0")));
+        assert!(!valid_calibration_payload(&legacy,Some("0.2.1")));
+        let mut authority=body;
+        authority["report"]["profile_binding"]=serde_json::json!("bound");
+        assert!(!valid_calibration_payload(&authority,Some("0.2.1")));
+    }
+
+    #[test]
     fn requires_exact_operator_confirmation() {
         assert!(request("build", "yes").validate().is_err());
         assert!(request("build", "INSTALL org.openrgd.calibration@0.2.0 build").validate().is_ok());

@@ -9,3 +9,5 @@ Incoming [CAL #14](https://github.com/OpenRGD/rgd-calibration/pull/14), exact ol
 - Test in private CI prefix and catalog, reusing CAL D4A owner installer fixture. Positive/negative API/Agent tests and actual offline resolution, not production Registry change. Actual browser/host restart, release admission, durable retained-volume rollback and physical acceptance remain E. No PERIPH/RI/Voice, production Compose, gateway or install gate change.
 
 CI: reuse exact CAL D4A helper private catalog/install (no production descriptor), actual Rust API and current/previous Agent over private loopback, validate both wrapper schemas and cache/rollback/CR cases. This is a source-process test, not actual Docker mixed-image or physical Ubuntu restart acceptance.
+
+Additional refusal matrix: private descriptor with wrong immutable source pin, actual source-only install in a separate prefix, mismatched legacy/versioned response identities and forbidden authority. No data or catalog outside the disposable test workspace changed.

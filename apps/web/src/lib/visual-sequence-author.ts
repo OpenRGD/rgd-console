@@ -61,6 +61,13 @@ export function changePhase(row:DraftRow,phase:Phase):DraftRow{
  return {...row,phase,voice_mode:'sample',capture_confirmed:phase==='listening',playback_confirmed:phase==='speaking',
   mic_mode:'sample',mic:phase==='listening'?'capturing':'unknown'};
 }
+/** Explicit authoring tools, not a policy engine. Preserve the time slots. */
+export function clearGestureRequests(draft:SequenceDraft):SequenceDraft{
+ return {...draft,rows:draft.rows.map(row=>({...row,request_mode:'none'}))};
+}
+export function stateOnlyDraft(draft:SequenceDraft,phase:Phase):SequenceDraft{
+ return {...draft,rows:draft.rows.map(row=>newRow(row.delay_ms,phase))};
+}
 export function newDraft(robotId:string,title='La mia prima sequenza',rows:DraftRow[]=[newRow(0)]):SequenceDraft{
  return {schema_version:DRAFT_SCHEMA,robot_id:robotId,title,rows:rows.map(r=>({...r}))};
 }

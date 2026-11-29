@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildDirectorSteps,changePhase,lessonDraft,LESSONS,MAX_DRAFT_ROWS,newDraft,newRow,readDraft,validateDraft} from '../apps/web/src/lib/visual-sequence-author.ts';
+import {buildDirectorSteps,changePhase,clearGestureRequests,stateOnlyDraft,lessonDraft,LESSONS,MAX_DRAFT_ROWS,newDraft,newRow,readDraft,validateDraft} from '../apps/web/src/lib/visual-sequence-author.ts';
 import {readDirectorTimeline,TimelineImportHint} from '../apps/web/src/lib/visual-director-timeline.ts';
 const session='1'.repeat(32),robot='fixture-one';
 const build=d=>buildDirectorSteps(d,session);
@@ -65,4 +65,14 @@ test('exported draft and input are not accepted as timeline results and provide 
  const d=lessonDraft(robot,'hello');
  assert.throws(()=>readDirectorTimeline(JSON.stringify(d),robot),e=>e instanceof TimelineImportHint&&/bozza/.test(e.message));
  assert.throws(()=>readDirectorTimeline(JSON.stringify(build(d)),robot),e=>e instanceof TimelineImportHint&&/input/.test(e.message));
+});
+
+test('base-state experiment resets requests, gaze and special flags but preserves timing and draft scope',()=>{
+ const d=lessonDraft(robot,'interrupt');const before=structuredClone(d);
+ const s=stateOnlyDraft(d,'thinking');
+ assert.deepEqual(d,before);assert.equal(s.robot_id,d.robot_id);assert.equal(s.title,d.title);
+ assert.deepEqual(s.rows.map(r=>r.delay_ms),d.rows.map(r=>r.delay_ms));
+ assert.ok(s.rows.every(r=>r.phase==='thinking'&&r.request_mode==='none'&&r.gaze_x===0&&r.gaze_y===0&&r.voice_mode==='sample'&&r.eyes_enabled&&r.link==='ready'));
+ assert.ok(build(s).every(f=>f.gesture_request===null&&f.composition.voice.phase==='thinking'));
+ const c=clearGestureRequests(d);assert.deepEqual(c.rows,d.rows.map(row=>({...row,request_mode:'none'})));
 });

@@ -8,6 +8,7 @@ import { MAX_DIRECTOR_FILE, MAX_PLAYBACK_GAP_MS, playbackDelay, readDirectorTime
 import type { DirectorFrame, PlaybackSpeed } from '@/lib/visual-director-timeline';
 import { LESSONS, type LessonId } from '@/lib/visual-sequence-author';
 import { loadLessonDemo, DEMO_SCOPE } from '@/lib/visual-sequence-demo';
+import type {SimulationRun} from '@/lib/visual-simulation-client';
 import './visual-director-timeline.css';
 
 const DECISION_LABELS:Record<DirectorFrame['gesture_decision'],string>={
@@ -17,11 +18,20 @@ const DECISION_LABELS:Record<DirectorFrame['gesture_decision'],string>={
 const TRANSITION_LABELS:Record<DirectorFrame['previous_gesture_transition'],string>={
   none:'Nessuna',expired:'Scaduta',interrupted:'Interrotta',replaced:'Sostituita',
 };
+const DECISION_HELP:Record<DirectorFrame['gesture_decision'],string>={
+  not_requested:'In questo passaggio non è stato richiesto un nuovo gesto.',
+  admitted:'Il Director ha ammesso il gesto in questo passaggio.',
+  duplicate_ignored:'La stessa richiesta era già stata consumata: non viene riavviata.',
+  session_capacity_reached:'Il limite di identificativi della sessione è stato raggiunto.',
+  late_request:'La richiesta è arrivata troppo tardi per questa sequenza.',
+  expired_request:'Il gesto richiesto aveva già esaurito il suo tempo.',
+  incompatible:'Il Director non ha ammesso il gesto nelle condizioni di questo passaggio.',
+};
 function relativeTime(frame:DirectorFrame,first:DirectorFrame){
   return ((frame.now_monotonic_ms-first.now_monotonic_ms)/1000).toFixed(3)+' s';
 }
 
-export function VisualDirectorTimeline({robotId}:{robotId:string}){
+export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simulation:SimulationRun|null}){
   const input=useRef<HTMLInputElement>(null);
   const revision=useRef(0);
   const [frames,setFrames]=useState<DirectorFrame[]>([]);
@@ -32,8 +42,20 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
   const [demoLabel,setDemoLabel]=useState<string|null>(null);
+  const [runLabel,setRunLabel]=useState<string|null>(null);
+  const source=useRef<'none'|'simulation'|'file'|'demo'>('none');
   const frame=frames[index];
   useEffect(()=>()=>{revision.current+=1;},[]);
+  useEffect(()=>{
+    if(simulation){
+      revision.current+=1;source.current='simulation';
+      setFrames(simulation.frames);setIndex(0);setPlaying(simulation.frames.length>1);
+      setFilename('');setDemoLabel(null);setRunLabel(simulation.title);setLoading(false);setError('');
+    }else if(source.current==='simulation'){
+      revision.current+=1;source.current='none';
+      setPlaying(false);setFrames([]);setIndex(0);setRunLabel(null);setError('');
+    }
+  },[simulation]);
   useEffect(()=>{
     if(!playing||!frame||index>=frames.length-1)return;
     const nextIndex=index+1;
@@ -45,15 +67,15 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
   },[playing,frames,index,frame,speed]);
 
   function clear(){
-    revision.current+=1;setPlaying(false);setFrames([]);setIndex(0);
-    setFilename('');setError('');setLoading(false);setDemoLabel(null);
+    revision.current+=1;source.current='none';setPlaying(false);setFrames([]);setIndex(0);
+    setFilename('');setError('');setLoading(false);setDemoLabel(null);setRunLabel(null);
   }
   async function importTimeline(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];
     event.target.value='';
     if(!file)return;
-    const token=++revision.current;
-    setPlaying(false);setLoading(true);setFrames([]);setIndex(0);setError('');setFilename('');setDemoLabel(null);
+    const token=++revision.current;source.current='file';
+    setPlaying(false);setLoading(true);setFrames([]);setIndex(0);setError('');setFilename('');setDemoLabel(null);setRunLabel(null);
     try{
       if(file.size<1||file.size>MAX_DIRECTOR_FILE)throw new Error('size');
       const raw=await file.text();
@@ -69,7 +91,7 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
   function playDemo(id:LessonId){
     clear();
     try{
-      const result=loadLessonDemo(id);
+      const result=loadLessonDemo(id);source.current='demo';
       setFrames(result);setIndex(0);setDemoLabel(LESSONS.find(l=>l.id===id)?.title??id);
       setPlaying(result.length>1);
     }catch{setError('Esempio didattico non disponibile. Puoi importare un risultato JSON del Director.');}
@@ -91,18 +113,18 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
   const gapCapped=frames.some((f,i)=>i>0&&(f.now_monotonic_ms-frames[i-1].now_monotonic_ms)/speed>MAX_PLAYBACK_GAP_MS);
   return <section id="expression-timeline" className="panel overflow-hidden scroll-mt-6" aria-label="Expression Timeline Studio">
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5 sm:p-6">
-      <div><p className="eyebrow flex items-center gap-2"><Clock size={16}/> Expression Director · 0.2A</p>
+      <div><p className="eyebrow flex items-center gap-2"><Clock size={16}/> Expression Director · 0.2C</p>
         <h2 className="mt-2 text-lg font-semibold">Expression Timeline Studio</h2>
         <p className="mt-2 max-w-3xl text-xs leading-6 text-muted">Riproduzione delle decisioni già calcolate dal motore Visual Feedback.
           La Console mostra i campioni originali, non genera nuovi eventi né interpreta una sessione live.</p></div>
       <span className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-semibold text-amber-200"><LockKeyhole size={14}/> OFFLINE · NO HARDWARE</span>
     </header>
     <div className="space-y-3 border-b border-line bg-[#0b1824] p-5">
-      <div className="rounded-xl border border-mint/30 bg-mint/5 p-4">
-        <p className="text-sm font-semibold text-mint">Prova subito · senza terminale</p>
-        <p className="mt-1 text-xs leading-5 text-muted">Tre esempi originali già elaborati dal Director Python. Sono nel profilo didattico <code>{DEMO_SCOPE}</code>: non modificano il profilo aperto. Le tue sequenze personalizzate si elaborano separatamente.</p>
-        <div className="mt-3 flex flex-wrap gap-2">{LESSONS.map(l=><button key={l.id} type="button" onClick={()=>playDemo(l.id)} className="inline-flex items-center gap-2 rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint"><Play size={14}/>{l.title}</button>)}</div>
-      </div>
+      <details className="rounded-xl border border-line bg-[#0b1722] p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-300">Demo originali · non usano la bozza modificata</summary>
+        <p className="mt-2 text-xs leading-5 text-muted">Tre esempi fissi già elaborati dal Director Python, nel profilo didattico <code>{DEMO_SCOPE}</code>. Per vedere la tua sequenza modificata, usa Simula nell’editor.</p>
+        <div className="mt-3 flex flex-wrap gap-2">{LESSONS.map(l=><button key={l.id} type="button" onClick={()=>playDemo(l.id)} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-slate-300"><Play size={14}/> Demo: {l.title}</button>)}</div>
+      </details>
       <p className="text-xs leading-6 text-muted">Importa l'array JSON completo prodotto da <code>python3 scripts/expression_director_preview.py</code>.
         Ambito sintetico selezionato: <code className="text-slate-200">{robotId}</code>. Max 128 frame / 2 MiB.</p>
       <div className="flex flex-wrap items-center gap-3">
@@ -116,13 +138,14 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
     </div>
     {frame?<div className="space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted">
-        <span>Traccia: <strong className="text-slate-200">{demoLabel?'Demo · '+demoLabel:'Risultato importato'}</strong></span>
+        <span>Traccia: <strong className="text-slate-200">{demoLabel?'Demo · '+demoLabel:runLabel?'Simulazione locale · '+runLabel:'Risultato importato'}</strong></span>
         <span>· Ambito della traccia: <code className="text-mint">{frame.robot_id}</code></span>
         {demoLabel&&<span className="text-amber-200">Demo separata · il profilo {robotId} non è cambiato</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <a href="#sequence-author" className="rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint">← Modifica sequenza</a>
         <button type="button" onClick={toggle} disabled={frames.length<2} className="inline-flex items-center gap-2 rounded-lg bg-mint px-4 py-2 text-xs font-semibold text-[#07141b] disabled:opacity-40">
-          {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti':'Riproduci'}
+          {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti questa traccia':'Riproduci questa traccia'}
         </button>
         <button type="button" onClick={()=>select(0)} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs"><RotateCcw size={14}/> Inizio</button>
         <button type="button" disabled={index===0} onClick={()=>select(index-1)} className="rounded-lg border border-line px-3 py-2 text-xs disabled:opacity-40">Precedente</button>
@@ -147,6 +170,7 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
         <div className="rounded-lg border border-line p-3"><p className="eyebrow">TRANSIZIONE GESTO</p><p className="mt-2 text-sm font-semibold">{TRANSITION_LABELS[frame.previous_gesture_transition]}</p></div>
         <div className="rounded-lg border border-line p-3"><p className="eyebrow">ID CONSUMATI</p><p className="mt-2 font-mono text-sm">{frame.seen_gesture_count} / 256</p></div>
       </div>
+      <div className="rounded-lg border border-mint/20 bg-mint/5 p-3 text-xs leading-5"><strong className="text-mint">Cosa è successo? </strong>{DECISION_HELP[frame.gesture_decision]} {frame.previous_gesture_transition!=='none'&&<span>Gesto precedente: {TRANSITION_LABELS[frame.previous_gesture_transition].toLowerCase()}.</span>}</div>
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-muted">
         <span>Sessione: <code>{frame.session_id}</code></span><span>Gesto attivo: <code>{frame.active_gesture_id??'—'}</code></span><span>Terminato: <code>{frame.ended_gesture_id??'—'}</code></span>
       </div>
@@ -165,6 +189,6 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
         </table>
       </div>
       <p className="text-[11px] text-amber-200">Anteprima statica di ogni campione, non prova di emissione fisica, autenticità o validità operativa. Nessuna modifica al catalogo o ai dispositivi.</p>
-    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted">Nessuna timeline caricata.</div>}
+    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted">Nessuna timeline caricata. Premi «Simula la sequenza» nell’editor per calcolare le carte correnti.</div>}
   </section>;
 }

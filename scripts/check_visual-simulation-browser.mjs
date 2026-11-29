@@ -148,6 +148,7 @@ try{
  await gallery.getByRole('button',{name:'Ricetta Curiosità grafica',exact:true}).click();
  await gallery.getByRole('button',{name:'Aggiungi alla sequenza',exact:true}).click();
  await author.waitFor();
+ await author.getByRole('button',{name:'Modifica passaggio 7',exact:true}).waitFor();
  assert.equal(await stepButtons.count(),7);
  assert.equal(await title.inputValue(),'Esperimento workspace');
  assert.equal(await author.getByRole('button',{name:'Modifica passaggio 7',exact:true}).getAttribute('aria-pressed'),'true');
@@ -158,8 +159,9 @@ try{
  assert.equal(await recipes.count(),1);
  assert.equal(await gallery.getByRole('button',{name:'Aggiungi alla sequenza',exact:true}).count(),0);
  await gallery.getByRole('button',{name:'Inizia: Un imprevisto!',exact:true}).click();
- await author.waitFor();assert.equal(await stepButtons.count(),5);
+ await author.waitFor();
  await author.getByText('Missione 2 · Priorità e interruzioni',{exact:true}).waitFor();
+ assert.equal(await stepButtons.count(),5);
  const tutorialResponse=page.waitForResponse(r=>r.url().endsWith('/__visual_simulation/run')&&r.request().method()==='POST');
  await preview.getByRole('button',{name:'Calcola anteprima',exact:true}).click();
  assert.equal((await tutorialResponse).status(),200);

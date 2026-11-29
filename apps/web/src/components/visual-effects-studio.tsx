@@ -250,9 +250,12 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         <div>
           <p className="eyebrow">EVENTI → REGOLE → SCENE → OUTPUT</p>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Associa eventi a scene che combinano LED, luci ambientali e occhi espressivi. Le nuove emozioni sono ricette nel catalogo JSON della bozza: non servono modifiche al software del renderer. Nessun dispositivo reale viene controllato.</p>
-          <a href="#expression-catalog" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-mint hover:underline">
-            Apri Expression Catalog Manager (snapshot locali) →
-          </a>
+          <nav aria-label="Navigazione Visual Studio" className="mt-4 flex flex-wrap gap-2">
+            <a href="#sequence-author" className="rounded-lg border border-mint/40 bg-mint/10 px-4 py-2 text-xs font-semibold text-mint">Inizia a giocare · Sequenze ↓</a>
+            <a href="#expression-timeline" className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300">Riproduci timeline ↓</a>
+            <a href="#eye-expression-editor" className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300">Editor occhi ↓</a>
+            <a href="#expression-catalog" className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300">Catalogo ↓</a>
+          </nav>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={reset} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-xs text-slate-300 hover:bg-white/5"><RotateCcw size={15} /> Ripristina</button>

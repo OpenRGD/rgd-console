@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Clock, Download, LockKeyhole, Pause, Play, RotateCcw, Upload } from 'lucide-react';
 import { CompositionFrameView } from './eye-composition-preview';
-import { MAX_DIRECTOR_FILE, MAX_PLAYBACK_GAP_MS, playbackDelay, readDirectorTimeline } from '@/lib/visual-director-timeline';
+import { MAX_DIRECTOR_FILE, MAX_PLAYBACK_GAP_MS, playbackDelay, readDirectorTimeline, TimelineImportHint } from '@/lib/visual-director-timeline';
 import type { DirectorFrame, PlaybackSpeed } from '@/lib/visual-director-timeline';
 import './visual-director-timeline.css';
 
@@ -57,8 +57,8 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
       if(token!==revision.current)return;
       const result=readDirectorTimeline(raw,robotId);
       setFrames(result);setFilename(file.name.slice(0,100));
-    }catch{
-      if(token===revision.current)setError('Timeline rifiutata: dimensione, formato, sessione o ambito non valido.');
+    }catch(e){
+      if(token===revision.current)setError(e instanceof TimelineImportHint?e.message:'Timeline rifiutata: scegli il risultato JSON completo del Director. Formato o sessione non validi.');
     }finally{
       if(token===revision.current)setLoading(false);
     }

@@ -82,7 +82,7 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
  }
  function exportInput(){
   try{
-   const session=window.crypto.randomUUID().replace(/-/g,'');
+   const session=Array.from(window.crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    download(INPUT_NAME,buildDirectorSteps(draft,session));
    setExported(true);setError('');setMessage('Input esportato! Ora usa il motore Python e importa il risultato nella timeline.');
   }catch(e){setError(e instanceof Error?e.message:'Sequenza non valida.');}
@@ -138,14 +138,14 @@ export function VisualSequenceAuthor({robotId}:{robotId:string}){
       </div>
      </div>
      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <label className="text-xs text-muted">Attesa dal precedente (ms)<input type="number" min={i===0?0:1} max={i===0?0:10000} step={1} disabled={i===0} className={control} value={r.delay_ms} onChange={e=>edit(i,{delay_ms:Number(e.target.value)})}/></label>
+      <label className="text-xs text-muted">Attesa dal precedente (secondi)<input type="number" min={i===0?0:0.001} max={i===0?0:10} step={0.001} disabled={i===0} className={control} value={r.delay_ms/1000} onChange={e=>edit(i,{delay_ms:Math.round(Number(e.target.value)*1000)})}/></label>
       <label className="text-xs text-muted">Cosa sta facendo?
        <select className={control} disabled={r.voice_mode!=='sample'} value={r.phase} onChange={e=>edit(i,changePhase(r,e.target.value as Phase))}>
         {PHASE_OPTIONS.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
       <label className="text-xs text-muted">Quale espressione chiedere?
        <select className={control} value={r.request_mode==='new'?r.gesture:r.request_mode} onChange={e=>{
         const v=e.target.value;edit(i,v==='none'||v==='repeat'?{request_mode:v}:{request_mode:'new',gesture:v as Gesture});
-       }}><option value="none">Nessun nuovo gesto</option>{GESTURE_OPTIONS.map(([v,label])=><option key={v} value={v}>{label}</option>)}<option value="repeat">Ripeti richiesta precedente (test replay)</option></select></label>
+       }}><option value="none">Nessun nuovo gesto</option>{GESTURE_OPTIONS.map(([v,label])=><option key={v} value={v}>{label}</option>)}<option value="repeat" disabled={!draft.rows.slice(0,i).some(row=>row.request_mode==='new')}>Ripeti richiesta precedente (test replay)</option></select></label>
       <label className="text-xs text-muted">Sguardo richiesto
        <select className={control} disabled={r.gaze_mode!=='sample'} value={r.gaze_x===0&&r.gaze_y===0?'center':r.gaze_y===0&&r.gaze_x===.4?'positive':r.gaze_y===0&&r.gaze_x===-.4?'negative':'custom'}
         onChange={e=>{if(e.target.value==='center')edit(i,{gaze_x:0,gaze_y:0});else if(e.target.value==='positive')edit(i,{gaze_x:.4,gaze_y:0});else if(e.target.value==='negative')edit(i,{gaze_x:-.4,gaze_y:0});else setAdvanced(true);}}>

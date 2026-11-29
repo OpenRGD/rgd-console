@@ -47,3 +47,5 @@ jobs:
           python scripts/prepare_visual_consumer_fixtures.py --visual _interop/visual --status _interop/status --out _interop/fixtures
       - name: Exercise actual browser consumer validators, no browser or hardware
         run: node --experimental-strip-types scripts/check_visual_consumer_fixtures.mjs _interop/fixtures
+      - name: Guided authoring roundtrip through canonical Python Director
+        run: node --experimental-strip-types scripts/check_visual_sequence_authoring.mjs _interop/visual

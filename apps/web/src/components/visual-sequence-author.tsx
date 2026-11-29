@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {ChangeEvent} from 'react';
 import {BookOpen,ChevronDown,ChevronUp,Copy,Download,Gamepad2,Play,Plus,Trash2,Upload} from 'lucide-react';
 import {checkSimulationLab,labAllowed,simulateSequence,type SimulationRun} from '@/lib/visual-simulation-client';
-import {buildDirectorSteps,changePhase,GESTURE_OPTIONS,lessonDraft,LESSONS,MAX_DRAFT_ROWS,MAX_INPUT_BYTES,MIC_OPTIONS,newDraft,newRow,PHASE_OPTIONS,readDraft,validateDraft} from '@/lib/visual-sequence-author';
+import {buildDirectorSteps,changePhase,clearGestureRequests,stateOnlyDraft,GESTURE_OPTIONS,lessonDraft,LESSONS,MAX_DRAFT_ROWS,MAX_INPUT_BYTES,MIC_OPTIONS,newDraft,newRow,PHASE_OPTIONS,readDraft,validateDraft} from '@/lib/visual-sequence-author';
 import type {DraftRow,Gesture,LessonId,Mic,Phase,RequestMode,SampleMode} from '@/lib/visual-sequence-author';
 
 const INPUT_NAME='director-sequence.input.json';
@@ -27,6 +27,8 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
  const [draft,setDraft]=useState(()=>lessonDraft(robotId,'hello'));
  const [selected,setSelected]=useState<LessonId|null>('hello');
  const [advanced,setAdvanced]=useState(false);
+ const [basePhase,setBasePhase]=useState<Phase>('idle');
+ const [draftEdited,setDraftEdited]=useState(false);
  const [message,setMessage]=useState('');
  const [error,setError]=useState('');
  const [exported,setExported]=useState(false);
@@ -52,7 +54,7 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
  function invalidateRun(){
   pending.current?.abort();pending.current=null;setRunning(false);onSimulation(null);
  }
- function changed(){revision.current+=1;invalidateRun();setLoading(false);setExported(false);setMessage('');setError('');}
+ function changed(){revision.current+=1;invalidateRun();setDraftEdited(true);setLoading(false);setExported(false);setMessage('');setError('');}
  function edit(i:number,patch:Partial<DraftRow>){
   changed();setDraft(d=>({...d,rows:d.rows.map((r,j)=>j===i?{...r,...patch}:r)}));
  }
@@ -80,8 +82,15 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
  }
  function choose(id:LessonId|null){
   if(!window.confirm('Sostituire la bozza in memoria? Usa Salva bozza per conservare il lavoro.'))return;
-  changed();setSelected(id);setDraft(id===null?newDraft(robotId):lessonDraft(robotId,id));
+  changed();setSelected(id);setDraft(id===null?newDraft(robotId):lessonDraft(robotId,id));setDraftEdited(false);
   setAdvanced(id==='interrupt'||id==='stale');
+ }
+ function removeGestures(){
+  changed();setDraft(clearGestureRequests);setMessage('Tutte le richieste di gesto rimosse; stati, tempi e sguardo conservati.');
+ }
+ function onlyBaseState(){
+  if(!window.confirm('Impostare lo stesso stato base in tutti i passaggi? Tempi e nome rimangono; gesti, sguardo e opzioni avanzate saranno azzerati.'))return;
+  changed();setDraft(d=>stateOnlyDraft(d,basePhase));setMessage('Tutti i passaggi hanno ora lo stesso stato base. Premi Simula per verificare.');
  }
  function save(){
   try{download('director-sequence.draft.json',validateDraft(draft,robotId));setMessage('Bozza salvata come file modificabile.');setError('');}
@@ -95,7 +104,7 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
    if(file.size<1||file.size>MAX_INPUT_BYTES)throw new Error('size');
    const parsed=readDraft(await file.text(),robotId);
    if(token!==revision.current)return;
-   setDraft(parsed);setSelected(null);setAdvanced(true);setExported(false);setMessage('Bozza caricata. Nessun dispositivo collegato.');
+   setDraft(parsed);setSelected(null);setDraftEdited(false);setAdvanced(true);setExported(false);setMessage('Bozza caricata. Nessun dispositivo collegato.');
   }catch{if(token===revision.current)setError('Bozza rifiutata: seleziona un file .draft.json valido per il profilo '+robotId+'.');}
   finally{if(token===revision.current)setLoading(false);}
  }
@@ -117,7 +126,7 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
    const steps=buildDirectorSteps(draft,session);
    const frames=await simulateSequence(steps,robotId,controller.signal);
    if(token!==revision.current||controller.signal.aborted)return;
-   onSimulation({title:draft.title,frames});setMessage('Sequenza elaborata. Guarda il risultato nella timeline!');
+   onSimulation({title:draft.title+(draftEdited?' · modificata':''),frames});setMessage('Sequenza elaborata. Guarda il risultato nella timeline!');
    window.requestAnimationFrame(()=>{if(token===revision.current)document.getElementById('expression-timeline')?.scrollIntoView({block:'start'});});
   }catch(e){
    if(token===revision.current)setError(controller.signal.aborted?'Simulazione interrotta o scaduta. Riprova.':e instanceof Error?e.message:'Simulazione non disponibile.');
@@ -173,6 +182,17 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
      </div>
     </div>
     {error&&<p className="mt-2 text-xs text-rose-200" role="alert">{error}</p>}
+   </div>
+   <div className="rounded-xl border border-line bg-[#0b1722] p-4">
+    <h3 className="text-sm font-semibold">Esperimento rapido · uno stato per tutti</h3>
+    <p className="mt-2 text-xs leading-5 text-muted">Lo stato funzionale e i gesti sociali sono indipendenti. Cambiare soltanto lo stato di una carta non elimina il suo gesto. Se vuoi vedere esclusivamente la posa base, prova questi controlli.</p>
+    <div className="mt-3 flex flex-wrap items-end gap-2">
+     <label className="min-w-[180px] text-xs text-muted">Stato base per tutti<select className={control} value={basePhase} onChange={e=>setBasePhase(e.target.value as Phase)}>{PHASE_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+     <button type="button" className={button} onClick={onlyBaseState}>Solo stato base</button>
+     <button type="button" className={button} onClick={removeGestures}>Rimuovi tutti i gesti</button>
+    </div>
+    <p className="mt-2 text-[11px] leading-5 text-muted">Solo stato base rinnova i campioni sintetici a ogni passaggio e riporta lo sguardo al centro; mantiene i tempi. Rimuovi tutti i gesti conserva le altre impostazioni. Dopo ogni modifica premi Simula per creare una nuova traccia.</p>
+    {draftEdited&&<p className="mt-2 text-[11px] text-mint">Bozza modificata · il prossimo calcolo userà queste carte, non la demo originale.</p>}
    </div>
    <p className="text-xs leading-5 text-muted">Profilo: <strong className="text-slate-200">{robotId}</strong> · {draft.rows.length}/{MAX_DRAFT_ROWS} passaggi. Le carte descrivono richieste e fatti inventati, non il risultato dell’arbitraggio. Le durate dei gesti appartengono al repertorio Visual Feedback.</p>
    <div className="space-y-3">{draft.rows.map((r,i)=>{
@@ -230,7 +250,7 @@ export function VisualSequenceAuthor({robotId,onSimulation}:{robotId:string;onSi
    <button type="button" disabled={draft.rows.length>=MAX_DRAFT_ROWS} onClick={add} className={primary}><Plus size={16}/> Aggiungi passaggio</button>
    <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold text-mint">Guida rapida · cosa posso sperimentare?</summary>
     <div className="mt-3 space-y-3 text-xs leading-6 text-slate-300">
-     <p><strong>Stato e gesto.</strong> Lo stato è ciò che il robot sta facendo; il gesto è una richiesta grafica temporanea. Il Director decide se può convivere con lo stato.</p>
+     <p><strong>Stato e gesto.</strong> Lo stato è ciò che il robot sta facendo; il gesto è una richiesta grafica temporanea. Cambiare stato non elimina una richiesta di gesto. “Nessun nuovo gesto” non cancella automaticamente un gesto ancora in corso. Il Director decide cosa può convivere con lo stato.</p>
      <p><strong>Attese.</strong> I tempi sono distanze fra campioni, non una durata imposta al gesto. Per vedere una scadenza aggiungi un nuovo passaggio dopo un’attesa. La riproduzione non inventa campioni intermedi.</p>
      <p><strong>Interruzioni.</strong> Prova un errore mentre è richiesto un gesto, poi uno stato disponibile. Usa Ripeti richiesta per testare lo stesso identificativo.</p>
      <p><strong>Freschezza.</strong> Con i controlli avanzati, ripeti i campioni senza cambiarne il timestamp oppure rendili assenti. Confronta con l’invio di un nuovo campione.</p>

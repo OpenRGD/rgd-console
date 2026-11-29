@@ -120,11 +120,11 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
       <span className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-semibold text-amber-200"><LockKeyhole size={14}/> OFFLINE · NO HARDWARE</span>
     </header>
     <div className="space-y-3 border-b border-line bg-[#0b1824] p-5">
-      <div className="rounded-xl border border-mint/30 bg-mint/5 p-4">
-        <p className="text-sm font-semibold text-mint">Prova subito · senza terminale</p>
-        <p className="mt-1 text-xs leading-5 text-muted">Tre esempi originali già elaborati dal Director Python. Sono nel profilo didattico <code>{DEMO_SCOPE}</code>: non modificano il profilo aperto. Nel laboratorio locale puoi anche simulare direttamente la tua sequenza.</p>
-        <div className="mt-3 flex flex-wrap gap-2">{LESSONS.map(l=><button key={l.id} type="button" onClick={()=>playDemo(l.id)} className="inline-flex items-center gap-2 rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint"><Play size={14}/>{l.title}</button>)}</div>
-      </div>
+      <details className="rounded-xl border border-line bg-[#0b1722] p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-300">Demo originali · non usano la bozza modificata</summary>
+        <p className="mt-2 text-xs leading-5 text-muted">Tre esempi fissi già elaborati dal Director Python, nel profilo didattico <code>{DEMO_SCOPE}</code>. Per vedere la tua sequenza modificata, usa Simula nell’editor.</p>
+        <div className="mt-3 flex flex-wrap gap-2">{LESSONS.map(l=><button key={l.id} type="button" onClick={()=>playDemo(l.id)} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-slate-300"><Play size={14}/> Demo: {l.title}</button>)}</div>
+      </details>
       <p className="text-xs leading-6 text-muted">Importa l'array JSON completo prodotto da <code>python3 scripts/expression_director_preview.py</code>.
         Ambito sintetico selezionato: <code className="text-slate-200">{robotId}</code>. Max 128 frame / 2 MiB.</p>
       <div className="flex flex-wrap items-center gap-3">
@@ -145,7 +145,7 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
       <div className="flex flex-wrap items-center gap-2">
         <a href="#sequence-author" className="rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint">← Modifica sequenza</a>
         <button type="button" onClick={toggle} disabled={frames.length<2} className="inline-flex items-center gap-2 rounded-lg bg-mint px-4 py-2 text-xs font-semibold text-[#07141b] disabled:opacity-40">
-          {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti':'Riproduci'}
+          {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti questa traccia':'Riproduci questa traccia'}
         </button>
         <button type="button" onClick={()=>select(0)} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs"><RotateCcw size={14}/> Inizio</button>
         <button type="button" disabled={index===0} onClick={()=>select(index-1)} className="rounded-lg border border-line px-3 py-2 text-xs disabled:opacity-40">Precedente</button>
@@ -189,6 +189,6 @@ export function VisualDirectorTimeline({robotId,simulation}:{robotId:string;simu
         </table>
       </div>
       <p className="text-[11px] text-amber-200">Anteprima statica di ogni campione, non prova di emissione fisica, autenticità o validità operativa. Nessuna modifica al catalogo o ai dispositivi.</p>
-    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted">Nessuna timeline caricata.</div>}
+    </div>:<div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-muted">Nessuna timeline caricata. Premi «Simula la sequenza» nell’editor per calcolare le carte correnti.</div>}
   </section>;
 }

@@ -1,7 +1,7 @@
 /** Actual HTTP request roundtrip against the isolated Next+Python lab. */
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {buildDirectorSteps,lessonDraft,LESSONS} from '../apps/web/src/lib/visual-sequence-author.ts';
+import {buildDirectorSteps,lessonDraft,LESSONS,changePhase,stateOnlyDraft,clearGestureRequests} from '../apps/web/src/lib/visual-sequence-author.ts';
 import {validateLabStatus,validateSimulationResult,LAB_ORIGIN} from '../apps/web/src/lib/visual-simulation-client.ts';
 const headers={'X-OpenRGD-Visual-Lab':'1',Origin:LAB_ORIGIN,'Content-Type':'application/json','Sec-Fetch-Site':'same-origin'};
 const statusUrl=LAB_ORIGIN+'/__visual_simulation/status';
@@ -25,6 +25,28 @@ for(const [i,l] of LESSONS.entries()){
  if(l.id==='interrupt'){assert.equal(trace[1].previous_gesture_transition,'interrupted');assert.equal(trace[2].gesture_decision,'duplicate_ignored');}
  if(l.id==='stale')assert.equal(trace[2].composition.functional_scene,'connecting');
 }
+// Regression: all identical functional phases may still request different gestures.
+const original=lessonDraft(robot,'hello');
+const uniform={...original,rows:original.rows.map(row=>changePhase(row,'idle'))};
+async function runDraft(draft,session){
+ const steps=buildDirectorSteps(draft,session);
+ const r=await fetch(runUrl,{method:'POST',headers,body:JSON.stringify(steps)});
+ assert.equal(r.status,200);
+ return validateSimulationResult(await r.json(),steps,robot);
+}
+const retained=await runDraft(uniform,'c'.repeat(32));
+assert.ok(retained.every(f=>f.composition.functional_scene==='idle'&&f.composition.ring_intent.color==='#FFFFFF'));
+assert.ok(retained.some(f=>f.composition.social_overlay!==null));
+const cleared=await runDraft(clearGestureRequests(uniform),'d'.repeat(32));
+assert.ok(cleared.every(f=>f.composition.social_overlay===null&&f.active_gesture_id===null));
+for(const [phase,color] of [['idle','#FFFFFF'],['listening','#0050FF'],['thinking','#9600FF'],['speaking','#00FF46'],['error','#FF0000'],['off','#000000']]){
+ const trace=await runDraft(stateOnlyDraft(original,phase),'e'.repeat(32));
+ assert.equal(trace.length,original.rows.length);
+ assert.ok(trace.every(f=>f.composition.functional_scene===phase&&f.composition.ring_intent.color===color&&
+   f.composition.social_overlay===null&&f.active_gesture_id===null&&f.gesture_decision==='not_requested'));
+ assert.ok(trace.every(f=>JSON.stringify(f.composition.expression)===JSON.stringify(trace[0].composition.expression)));
+}
+console.log('UNIFORM STATE REGRESSION: retained gestures distinguished; six base-state traces have identical poses and functional ring colors');
 const valid=buildDirectorSteps(lessonDraft(robot,'hello'),'a'.repeat(32));
 const post=(body,h=headers)=>fetch(runUrl,{method:'POST',headers:h,body});
 for(const [body,h,expected] of [

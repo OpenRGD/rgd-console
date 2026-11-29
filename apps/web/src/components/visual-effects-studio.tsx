@@ -53,6 +53,14 @@ export function VisualEffectsStudio() {
 
 function StudioWorkspace({robotId}:{robotId:string}) {
   const [simulation,setSimulation]=useState<SimulationRun|null>(null);
+  // A draft change or new simulation request invalidates every previous trace,
+  // including an imported result or fixed demo. Remount cancels player timers
+  // and outstanding file reads even when simulation was already null.
+  const [traceRevision,setTraceRevision]=useState(0);
+  function updateSimulation(run:SimulationRun|null){
+    setSimulation(run);
+    if(run===null)setTraceRevision(n=>n+1);
+  }
   const [profile,setProfile]=useState<StudioProfile>(()=>createEmptyDraft(robotId));
   const [ruleIndex,setRuleIndex]=useState(0);
   const [overrideScene,setOverrideScene]=useState<string|null>(null);
@@ -426,8 +434,8 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/></div>
       <div className="mt-8"><ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/></div>
       <div className="mt-8"><EyeCompositionPreview key={profile.robot_id} robotId={profile.robot_id}/></div>
-      <div className="mt-8"><VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={setSimulation}/></div>
-      <div className="mt-8"><VisualDirectorTimeline key={profile.robot_id} robotId={profile.robot_id} simulation={simulation}/></div>
+      <div className="mt-8"><VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation}/></div>
+      <div className="mt-8"><VisualDirectorTimeline key={profile.robot_id+':'+traceRevision} robotId={profile.robot_id} simulation={simulation}/></div>
       <div className="mt-8"><VisualStatusPreview/></div>
       <p role="status" className="mt-6 text-xs text-slate-400">{message}</p>
       <div className="mt-8 rounded-xl border border-line bg-[#0e1823] p-5 text-xs leading-6 text-muted">

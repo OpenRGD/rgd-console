@@ -1,0 +1,75 @@
+name: EXT-01C.5B.1 Rust-Python manager consumer
+on:
+  pull_request:
+    paths: ['services/manager-client/**', 'scripts/manager_abi_interop.py', 'docs/MANAGER-CONSUMER-01.md', '.github/workflows/manager-consumer.yml']
+permissions:
+  contents: read
+jobs:
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: 9c313230fd16ab660f5d191d2379494cd1f706fc
+          path: .upstream/core
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/rgd-module-manager
+          ref: acd89eb774e0223ce82df487902918bf9f06294b
+          path: .upstream/manager
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/rgd-modules
+          ref: 0268b3748042d04fd3561553616388368881e04a
+          path: .upstream/registry_legacy
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/rgd-modules
+          ref: 30e01acb9346ec8fe754607346fcf757d86eed39
+          path: .upstream/registry_preview
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify exact pins and protected Console runtime paths
+        run: |
+          test "$(git -C .upstream/core rev-parse HEAD)" = 9c313230fd16ab660f5d191d2379494cd1f706fc
+          test "$(git -C .upstream/manager rev-parse HEAD)" = acd89eb774e0223ce82df487902918bf9f06294b
+          test "$(git -C .upstream/registry_legacy rev-parse HEAD)" = 0268b3748042d04fd3561553616388368881e04a
+          test "$(git -C .upstream/registry_preview rev-parse HEAD)" = 30e01acb9346ec8fe754607346fcf757d86eed39
+          git diff --exit-code 3d99f0f17d0aae5c46496e70a61900d8484cceb1 HEAD -- services/api services/module-agent apps/web compose.yml compose.rc-lab.yml deploy config
+          git diff --check 3d99f0f17d0aae5c46496e70a61900d8484cceb1 HEAD
+          test "$(git hash-object .upstream/core/contracts/module-vocabulary/v0.1.0/schemas/module-vocabulary.schema.json)" = 0619f020c6456e4cd5061ffb2d03bc364d4803e3
+          test "$(git hash-object .upstream/core/contracts/module-publication/v0.1.0/schemas/module-publication.schema.json)" = 0425e00b018c004a8965cd521d4ebb5ba862034c
+          test "$(git hash-object .upstream/core/contracts/release-ledger/v0.1.0/schemas/release-ledger.schema.json)" = 5a40c6f5f67c1959f28b5be8ff4b3fa900abac1b
+          test "$(git hash-object .upstream/core/contracts/release-admission/v0.1.0/schemas/release-admission.schema.json)" = aceb2251b17290ea1a4db91fc3ebde79dbdc2136
+          test "$(git hash-object .upstream/core/contracts/module-planning/v0.1.0/schemas/module-planning.schema.json)" = c7550457788178dc25dabec2874c2cd973035e54
+          test "$(git hash-object .upstream/core/contracts/manager-service/v0.1.0/schemas/manager-service.schema.json)" = 3d0b32915322f82d8443929ae7011a0dcf419136
+      - name: Install pinned direct Python dependencies
+        run: python -m pip install jsonschema==4.23.0 packaging==25.0 build==1.3.0 setuptools==80.9.0 wheel==0.45.1 tuf==7.0.1 'securesystemslib[crypto]==1.6.0'
+      - name: Compile the independent Rust consumer against pinned Core schemas
+        env:
+          RUSTUP_TOOLCHAIN: 1.90.0
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          export RGD_CORE_CONTRACTS="$PWD/.upstream/core/contracts"
+          cargo test --manifest-path services/manager-client/Cargo.toml
+          cargo build --manifest-path services/manager-client/Cargo.toml
+      - name: Real Python Manager and Rust consumer interoperability
+        run: |
+          core="$PWD/.upstream/core/contracts"
+          manager="$PWD/.upstream/manager"
+          old="$PWD/.upstream/registry_legacy"
+          registry="$PWD/.upstream/registry_preview"
+          export PYTHONPATH="$manager/src:$manager/tests:$old:$registry:$registry/tests:$registry/tests_trust:$registry/tests_ledger:$registry/tests_admission:$core/module-publication/v0.1.0:$core/publication-trust/v0.1.0:$core/release-ledger/v0.1.0:$core/build-provenance/v0.1.0:$core/release-admission/v0.1.0:$core/module-planning/v0.1.0:$core/manager-service/v0.1.0"
+          export RGD_RUST_CLIENT="$PWD/services/manager-client/target/debug/openrgd-console-manager-client"
+          python scripts/manager_abi_interop.py

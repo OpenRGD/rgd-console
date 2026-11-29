@@ -40,11 +40,6 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
     }
   };
 
-  const style = {
-    '--ve-color':data?.ring_intent.color ?? '#223244',
-    opacity:data?data.ring_intent.brightness/100:0.2,
-  } as CSSProperties;
-
   return <section className="panel overflow-hidden" aria-label="Eye Composition Preview">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5 sm:p-6">
       <div>
@@ -84,7 +79,13 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
       ? <div className="grid min-h-[145px] place-items-center p-6 text-center text-xs text-slate-400">
           Nessuna composizione caricata. Le scene dello Studio rimangono indipendenti.
         </div>
-      : <div className="space-y-5 p-5 sm:p-6">
+      : <CompositionFrameView data={data}/>}
+  </section>;
+}
+
+/** Shared static-frame renderer; same eye and ring view for both readers. */
+export function CompositionFrameView({data}:{data:CompositionResult}){
+  return <div className="space-y-5 p-5 sm:p-6">
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-line p-3"><div className="eyebrow">FASE FUNZIONALE</div><p className="mt-2 text-sm font-semibold">{data.functional_scene}</p></div>
             <div className="rounded-xl border border-line p-3"><div className="eyebrow">DISPLAY OCCHI</div><p className="mt-2 text-sm font-semibold">{data.eyes_scene}</p></div>
@@ -92,29 +93,7 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
             <div className="rounded-xl border border-line p-3"><div className="eyebrow">GESTO</div><p className="mt-2 text-sm font-semibold">{data.social_overlay?.scene ?? data.gesture_status}</p></div>
           </div>
 
-          <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(200px,.8fr)]">
-            {data.blank_pixels_intent
-              ? <div className="grid min-h-[220px] place-items-center rounded-xl border border-line bg-black text-xs text-slate-400">
-                  PIXEL NERI PROPOSTI · BACKLIGHT NON VERIFICATO
-                </div>
-              : <div className="ve-expressive-pair">
-                  <EyeScreen side="left" eye={data.expression.eyes.left} expression={data.expression} blink={false}/>
-                  <EyeScreen side="right" eye={data.expression.eyes.right} expression={data.expression} blink={false}/>
-                </div>
-            }
-            <div className="rounded-xl border border-line p-4">
-              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">ANELLO · INTENTO FUNZIONALE</div>
-              <div className="relative mx-auto grid h-32 w-32 place-items-center">
-                <div className="ve-ring" style={{...style,inset:'10%',borderWidth:14,boxShadow:'none'}}
-                  aria-label={'Ring preview '+data.ring_intent.color}/>
-                <div className="ve-ring-center text-center text-[10px] text-muted">SIMULATO</div>
-              </div>
-              <p className="mt-3 text-center font-mono text-[11px] text-slate-300">
-                {data.ring_intent.color} · {data.ring_intent.brightness}%
-              </p>
-              <p className="mt-1 text-center text-[10px] text-muted">Sorgente scena: {data.ring_intent.derived_from}</p>
-            </div>
-          </div>
+          <CompositionOutputs data={data}/>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line bg-[#0b1722] p-4 text-[11px] leading-6">
@@ -131,6 +110,36 @@ export function EyeCompositionPreview({ robotId }: { robotId: string }) {
               {data.reasons.length > 0 && <p className="mt-1 text-slate-300">Motivi: {data.reasons.join(', ')}</p>}
             </div>
           </div>
-        </div>}
-  </section>;
+        </div>;
+}
+
+/** One shared output view; compact mode does not alter composition or eye geometry. */
+export function CompositionOutputs({data,compact=false}:{data:CompositionResult;compact?:boolean}){
+  const style = {
+    '--ve-color':data.ring_intent.color,
+    opacity:data.ring_intent.brightness/100,
+  } as CSSProperties;
+  return <div className={compact?'ve-compact-output space-y-3':'grid items-center gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(200px,.8fr)]'}>
+            {data.blank_pixels_intent
+              ? <div className={'grid place-items-center rounded-xl border border-line bg-black p-2 text-center text-xs text-slate-400 '+(compact?'min-h-[100px]':'min-h-[220px]')}>
+                  PIXEL NERI PROPOSTI · BACKLIGHT NON VERIFICATO
+                </div>
+              : <div className="ve-expressive-pair">
+                  <EyeScreen side="left" eye={data.expression.eyes.left} expression={data.expression} blink={false}/>
+                  <EyeScreen side="right" eye={data.expression.eyes.right} expression={data.expression} blink={false}/>
+                </div>
+            }
+            <div className="rounded-xl border border-line p-4">
+              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">ANELLO · INTENTO FUNZIONALE</div>
+              <div className={'relative mx-auto grid place-items-center '+(compact?'h-20 w-20':'h-32 w-32')}>
+                <div className="ve-ring" style={{...style,inset:'10%',borderWidth:compact?9:14,boxShadow:'none'}}
+                  aria-label={'Ring preview '+data.ring_intent.color}/>
+                <div className="ve-ring-center text-center text-[10px] text-muted">SIMULATO</div>
+              </div>
+              <p className="mt-3 text-center font-mono text-[11px] text-slate-300">
+                {data.ring_intent.color} · {data.ring_intent.brightness}%
+              </p>
+              <p className="mt-1 text-center text-[10px] text-muted">Sorgente scena: {data.ring_intent.derived_from}</p>
+            </div>
+          </div>;
 }

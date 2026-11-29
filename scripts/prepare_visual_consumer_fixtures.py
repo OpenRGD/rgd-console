@@ -41,7 +41,9 @@ def main():
     frames=json.loads((visual/'examples/expressions/expression-director.synthetic.json').read_text())
     for frame in frames: frame['composition']['robot_id']='fixture-one'
     director=ExpressionDirector(pack,robot_id='fixture-one',session_id=frames[0]['session_id'])
-    dump('director.json',[director.step(frame)['composition'] for frame in frames])
+    timeline=[director.step(frame) for frame in frames]
+    dump('director.json',[frame['composition'] for frame in timeline])
+    dump('director-timeline.json',timeline)
     with TemporaryDirectory(prefix='visual-catalog-fixture-') as folder:
         store=CatalogStore(Path(folder)/'catalog','fixture-one')
         recipe=deepcopy(next(iter(pack['expressions'].values())))

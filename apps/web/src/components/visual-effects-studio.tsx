@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ChangeEvent } from 'react';
+import type { CSSProperties, ChangeEvent, KeyboardEvent, ReactNode } from 'react';
 import {
   ArrowLeft, CircleDot, Download, Lightbulb, Plus, RotateCcw,
   ShieldCheck, Sparkles, SlidersHorizontal, Volume2, Upload, Eye,
@@ -12,6 +12,11 @@ import { DEMO_EXPRESSION, EyeScreen, ExpressiveEyesStudio, validExpression } fro
 import type { EyeExpression } from './expressive-eyes';
 import { ExpressionCatalogManager } from './expression-catalog-manager';
 import { EyeCompositionPreview } from './eye-composition-preview';
+import { VisualDirectorTimeline } from './visual-director-timeline';
+import { VisualSequenceAuthor } from './visual-sequence-author';
+import type { SimulationRun } from '@/lib/visual-simulation-client';
+import type { GalleryAction } from '@/lib/visual-learning';
+import { VisualExpressionGallery } from './visual-expression-gallery';
 import { createEmptyDraft,validCompleteDraft,validKey,type StudioProfile,type Zone,type LightEffect,type LightTarget,type EyeTarget,type Target } from '@/lib/visual-studio-profile';
 import { validPreviewRobot,parseVisualJson } from '@/lib/visual-json';
 import { VisualStatusPreview } from './visual-status-preview';
@@ -26,6 +31,45 @@ function isLightTarget(target: Target): target is LightTarget {
 function sceneColor(target: LightTarget | undefined): string {
   return target?.brightness === 0 ? '#293442' : (target?.color ?? '#293442');
 }
+const WORKSPACE_TABS=[
+  {id:'lab',label:'Laboratorio',description:'Crea e simula sequenze espressive.'},
+  {id:'scenes',label:'Scene e regole',description:'Associa eventi, zone e ricette nella bozza.'},
+  {id:'eyes',label:'Editor occhi',description:'Progetta le espressioni dei due display virtuali.'},
+  {id:'catalog',label:'Catalogo',description:'Consulta snapshot e revisioni delle espressioni.'},
+  {id:'diagnostics',label:'Diagnostica',description:'Ispeziona composizioni e report senza comandi hardware.'},
+] as const;
+const LAB_TABS=[{id:'edit',label:'1 · Costruisci'},{id:'result',label:'2 · Riproduci'},{id:'explore',label:'3 · Esplora'}] as const;
+const DIAGNOSTIC_TABS=[{id:'composition',label:'Composizione'},{id:'status',label:'Report dispositivi'}] as const;
+type WorkspaceTab=typeof WORKSPACE_TABS[number]['id'];
+type LabTab=typeof LAB_TABS[number]['id'];
+type DiagnosticTab=typeof DIAGNOSTIC_TABS[number]['id'];
+
+function StudioTabs<T extends string>({prefix,label,items,value,onChange}:{prefix:string;label:string;
+ items:readonly {id:T;label:string}[];value:T;onChange:(id:T)=>void}){
+ function keyDown(e:KeyboardEvent<HTMLButtonElement>,index:number){
+  let next=index;
+  if(e.key==='ArrowRight')next=(index+1)%items.length;
+  else if(e.key==='ArrowLeft')next=(index+items.length-1)%items.length;
+  else if(e.key==='Home')next=0;
+  else if(e.key==='End')next=items.length-1;
+  else return;
+  e.preventDefault();
+  onChange(items[next].id);
+  document.getElementById(prefix+'-tab-'+items[next].id)?.focus({preventScroll:true});
+ }
+ return <div role="tablist" aria-label={label} className="ve-workspace-tabs">
+  {items.map((item,index)=><button key={item.id} id={prefix+'-tab-'+item.id} type="button" role="tab"
+   aria-selected={item.id===value} aria-controls={prefix+'-panel-'+item.id}
+   tabIndex={item.id===value?0:-1} onClick={()=>onChange(item.id)} onKeyDown={e=>keyDown(e,index)}
+   className="ve-workspace-tab">{item.label}</button>)}
+ </div>;
+}
+function StudioPanel({prefix,id,active,children}:{prefix:string;id:string;active:boolean;children:ReactNode}){
+ // Keep panels mounted: changing tabs must not discard editor drafts, imports or results.
+ return <div id={prefix+'-panel-'+id} role="tabpanel" aria-labelledby={prefix+'-tab-'+id}
+  hidden={!active} tabIndex={0} className="ve-workspace-panel">{children}</div>;
+}
+
 export function VisualEffectsStudio() {
   const [robotId,setRobotId]=useState('preview-demo');
   const [candidate,setCandidate]=useState('preview-demo');
@@ -49,6 +93,37 @@ export function VisualEffectsStudio() {
 }
 
 function StudioWorkspace({robotId}:{robotId:string}) {
+  const [simulation,setSimulation]=useState<SimulationRun|null>(null);
+  const [tab,setTab]=useState<WorkspaceTab>('lab');
+  const [labTab,setLabTab]=useState<LabTab>('edit');
+  const [galleryAction,setGalleryAction]=useState<GalleryAction|null>(null);
+  const [diagnosticTab,setDiagnosticTab]=useState<DiagnosticTab>('composition');
+  function focusTab(prefix:string,id:string){
+    window.requestAnimationFrame(()=>{
+      const target=document.getElementById(prefix+'-tab-'+id);
+      if(!target||target.getAttribute('aria-selected')!=='true'||target.getClientRects().length===0)return;
+      target.focus({preventScroll:true});
+      document.getElementById('visual-workspace-top')?.scrollIntoView({block:'start'});
+    });
+  }
+  function selectTab(next:WorkspaceTab){setTab(next);focusTab('studio',next);}
+  function selectLabTab(next:LabTab){setLabTab(next);focusTab('lab',next);}
+  function selectDiagnosticTab(next:DiagnosticTab){setDiagnosticTab(next);focusTab('diagnostic',next);}
+  function showLabResult(){selectLabTab('result');}
+  function showLabEditor(){selectLabTab('edit');}
+  function useGalleryAction(action:GalleryAction){
+    if(action.kind==='lesson'&&!window.confirm('Aprire una missione e sostituire la bozza corrente? Esporta prima il lavoro che vuoi conservare.'))return;
+    setGalleryAction(action);showLabEditor();
+  }
+  // A draft change or new simulation request invalidates every previous trace,
+  // including an imported result or fixed demo. Remount cancels player timers
+  // and outstanding file reads even when simulation was already null.
+  const [traceRevision,setTraceRevision]=useState(0);
+  function updateSimulation(run:SimulationRun|null){
+    setSimulation(run);
+    if(run===null)setTraceRevision(n=>n+1);
+    else showLabResult();
+  }
   const [profile,setProfile]=useState<StudioProfile>(()=>createEmptyDraft(robotId));
   const [ruleIndex,setRuleIndex]=useState(0);
   const [overrideScene,setOverrideScene]=useState<string|null>(null);
@@ -229,7 +304,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
     <div className="border-b border-line bg-[#0d1721]/95">
       <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-10">
         <div className="flex items-center gap-4">
-          <Link href="/modules" className="rounded-xl border border-line p-2 text-slate-300 hover:text-mint" aria-label="Torna ai moduli"><ArrowLeft size={19} /></Link>
+          {process.env.NEXT_PUBLIC_RGD_VISUAL_LAB!=='1'&&<Link href="/modules" className="rounded-xl border border-line p-2 text-slate-300 hover:text-mint" aria-label="Torna ai moduli"><ArrowLeft size={19} /></Link>}
           <div className="grid h-11 w-11 place-items-center rounded-xl border border-mint/25 bg-mint/10 text-mint"><Sparkles size={23} /></div>
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[.21em] text-mint">OpenRGD · Studio</div>
@@ -244,17 +319,39 @@ function StudioWorkspace({robotId}:{robotId:string}) {
     </div>
 
     <main className="mx-auto max-w-[1560px] px-5 py-8 md:px-10">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="eyebrow">EVENTI → REGOLE → SCENE → OUTPUT</p>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Associa eventi a scene che combinano LED, luci ambientali e occhi espressivi. Le nuove emozioni sono ricette nel catalogo JSON della bozza: non servono modifiche al software del renderer. Nessun dispositivo reale viene controllato.</p>
-          <a href="#expression-catalog" className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-mint hover:underline">
-            Apri Expression Catalog Manager (snapshot locali) →
-          </a>
+      <div id="visual-workspace-top" aria-hidden="true"/>
+      <div id="visual-workspace-nav" className="ve-workspace-nav">
+        <StudioTabs prefix="studio" label="Sezioni Visual Studio" items={WORKSPACE_TABS} value={tab} onChange={selectTab}/>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 pt-3 text-xs text-muted">
+          <p>{WORKSPACE_TABS.find(item=>item.id===tab)?.description}</p>
+          <span>Profilo: <strong className="font-mono text-slate-200">{robotId}</strong> · bozze in memoria</span>
         </div>
+      </div>
+
+      <StudioPanel prefix="studio" id="lab" active={tab==='lab'}>
+        <div className="mb-4 rounded-xl border border-line bg-[#0d1721] p-2">
+          <StudioTabs prefix="lab" label="Fasi del laboratorio" items={LAB_TABS} value={labTab} onChange={selectLabTab}/>
+        </div>
+        <StudioPanel prefix="lab" id="edit" active={labTab==='edit'}>
+          <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}
+            visible={tab==='lab'&&labTab==='edit'} galleryAction={galleryAction}/>
+        </StudioPanel>
+        <StudioPanel prefix="lab" id="result" active={labTab==='result'}>
+          <VisualDirectorTimeline key={profile.robot_id+':'+traceRevision} robotId={profile.robot_id}
+            simulation={simulation} visible={tab==='lab'&&labTab==='result'} onEditSequence={showLabEditor}/>
+        </StudioPanel>
+        <StudioPanel prefix="lab" id="explore" active={labTab==='explore'}>
+          <VisualExpressionGallery onAction={useGalleryAction}/>
+        </StudioPanel>
+      </StudioPanel>
+
+      <StudioPanel prefix="studio" id="scenes" active={tab==='scenes'}>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div><h2 className="text-lg font-semibold">Scene, eventi e luci</h2>
+          <p className="mt-2 max-w-3xl text-xs leading-6 text-muted">Modifica la bozza del profilo, associa eventi a scene e prova le zone virtuali. Nessun dispositivo reale viene controllato.</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={reset} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-xs text-slate-300 hover:bg-white/5"><RotateCcw size={15} /> Ripristina</button>
-          <button type="button" onClick={exportDraft} className="flex items-center gap-2 rounded-lg border border-mint/30 bg-mint/10 px-4 py-2.5 text-xs font-semibold text-mint hover:bg-mint/20"><Download size={15} /> Esporta bozza JSON</button>
+          <button type="button" onClick={reset} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-xs text-slate-300 hover:bg-white/5"><RotateCcw size={15} /> Ripristina profilo</button>
+          <button type="button" onClick={exportDraft} className="flex items-center gap-2 rounded-lg border border-mint/30 bg-mint/10 px-4 py-2.5 text-xs font-semibold text-mint hover:bg-mint/20"><Download size={15} /> Esporta profilo JSON</button>
         </div>
       </div>
 
@@ -291,7 +388,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="text-sm font-semibold">Sfoglia le espressioni</h2>
             <p className="mt-1 text-xs text-muted">Seleziona una scena per vederla nel simulatore, poi apri l'editor per modificarla e associarla alla bozza.</p></div>
-          <a href="#eye-expression-editor" className="text-xs font-semibold text-mint hover:underline">Apri editor occhi ↓</a>
+          <button type="button" onClick={()=>selectTab('eyes')} className="text-xs font-semibold text-mint hover:underline">Apri editor occhi →</button>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Object.entries(profile.scenes).flatMap(([name, sceneTargets]) => {
@@ -414,17 +511,32 @@ function StudioWorkspace({robotId}:{robotId:string}) {
         </section>
       </div>
 
-      <div id="eye-expression-editor" className="mt-8 scroll-mt-6"><ExpressiveEyesStudio key={profile.robot_id}
-        targetRobotId={profile.robot_id} stageInScene={stageExpressionInScene}
-        selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/></div>
-      <div className="mt-8"><ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/></div>
-      <div className="mt-8"><EyeCompositionPreview key={profile.robot_id} robotId={profile.robot_id}/></div>
-      <div className="mt-8"><VisualStatusPreview/></div>
-      <p role="status" className="mt-6 text-xs text-slate-400">{message}</p>
-      <div className="mt-8 rounded-xl border border-line bg-[#0e1823] p-5 text-xs leading-6 text-muted">
-        <p className="mb-1 flex items-center gap-2 font-semibold text-mint"><ShieldCheck size={15}/> Confine architetturale</p>
-        <p>Questo Studio è un editor locale di profili candidati. La distribuzione su un robot richiederà validazione del contratto, autorizzazione esplicita, controllo capacità e un host adapter separato. La Console non apre dispositivi, non controlla i motori e non certifica la luce emessa.</p>
-      </div>
+      </StudioPanel>
+      <StudioPanel prefix="studio" id="eyes" active={tab==='eyes'}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>Scena selezionata nella bozza: <strong className="font-mono text-slate-200">{activeScene}</strong></span>
+          <button type="button" className="rounded-lg border border-line px-3 py-2 text-mint" onClick={()=>selectTab('scenes')}>Cambia scena e regole →</button>
+        </div>
+        <ExpressiveEyesStudio key={profile.robot_id} targetRobotId={profile.robot_id} stageInScene={stageExpressionInScene}
+          selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/>
+      </StudioPanel>
+      <StudioPanel prefix="studio" id="catalog" active={tab==='catalog'}>
+        <ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/>
+        <div className="mt-3 text-xs text-muted">Per importare un profilo con il repertorio nella bozza, apri <button type="button" className="font-semibold text-mint hover:underline" onClick={()=>selectTab('scenes')}>Scene e regole</button>.</div>
+      </StudioPanel>
+      <StudioPanel prefix="studio" id="diagnostics" active={tab==='diagnostics'}>
+        <div className="mb-4 rounded-xl border border-line bg-[#0d1721] p-2">
+          <StudioTabs prefix="diagnostic" label="Viste diagnostiche" items={DIAGNOSTIC_TABS} value={diagnosticTab} onChange={selectDiagnosticTab}/>
+        </div>
+        <StudioPanel prefix="diagnostic" id="composition" active={diagnosticTab==='composition'}>
+          <EyeCompositionPreview key={profile.robot_id} robotId={profile.robot_id}/>
+        </StudioPanel>
+        <StudioPanel prefix="diagnostic" id="status" active={diagnosticTab==='status'}>
+          <VisualStatusPreview/>
+        </StudioPanel>
+      </StudioPanel>
+      {(tab==='scenes'||tab==='eyes')&&<p role="status" className="mt-4 text-xs text-slate-400">{message}</p>}
+      <p className="mt-6 flex items-center gap-2 text-[11px] leading-5 text-muted"><ShieldCheck size={14} className="shrink-0 text-mint"/> Studio locale di anteprima · nessuna pubblicazione, attuazione o verifica fisica. Le bozze si conservano passando fra le schede; esportale prima di cambiare profilo o ricaricare la pagina.</p>
     </main>
   </div>;
 }

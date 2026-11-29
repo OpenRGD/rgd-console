@@ -44,7 +44,7 @@ test('reject invalid composition and unbound status envelope without fabricating
 });
 test('Studio has no machine preset, runtime ingress or auto profile persistence; imports scope by key',()=>{
   const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-  const paths=['visual-effects-studio.tsx','eye-composition-preview.tsx','expression-catalog-manager.tsx','expressive-eyes.tsx','visual-status-preview.tsx'];
+  const paths=['visual-effects-studio.tsx','eye-composition-preview.tsx','expression-catalog-manager.tsx','expressive-eyes.tsx','visual-status-preview.tsx','visual-director-timeline.tsx','visual-sequence-author.tsx'];
   const all=paths.map(p=>load('apps/web/src/components/'+p)).join('\n');
   assert.doesNotMatch(all,/paky-0[12]|paky01|paky02|apiWrite\(|new WebSocket|navigator\.bluetooth|navigator\.serial|fetch\(/i);
   const studio=load('apps/web/src/components/visual-effects-studio.tsx');

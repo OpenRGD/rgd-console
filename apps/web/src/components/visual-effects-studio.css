@@ -46,3 +46,52 @@
 @media (prefers-reduced-motion: reduce) {
   .ve-pulse,.ve-chase,.ve-wave { animation: none; }
 }
+
+/* Workspace navigation: one visible activity, independent mounted drafts. */
+.ve-workspace-panel[hidden] { display: none !important; }
+.ve-workspace-panel:focus-visible { outline: 2px solid #40fad2; outline-offset: 4px; border-radius: 12px; }
+.ve-workspace-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  border: 1px solid #263748;
+  border-radius: 14px;
+  background: #0d1721;
+  box-shadow: 0 8px 24px #06101a80;
+  scroll-margin-top: 8px;
+}
+.ve-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ve-workspace-tab {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #9caebd;
+  text-align: left;
+}
+.ve-workspace-tab:hover { background: #152634; color: #e4eef5; }
+.ve-workspace-tab[aria-selected="true"] {
+  border-color: #40fad24d;
+  background: #40fad214;
+  color: #40fad2;
+}
+.ve-workspace-tab:focus-visible { outline: 2px solid #40fad2; outline-offset: 2px; }
+.ve-sequence-list { max-height: 390px; overflow: auto; }
+@media (max-width: 640px) {
+  .ve-workspace-nav { position: static; }
+  .ve-workspace-tab { padding: 8px 10px; font-size: 11px; }
+  .ve-sequence-list { max-height: 240px; }
+}
+
+.ve-gallery-thumb .ve-expressive-pair { padding: 4px; gap: 4px; border-radius: 8px; }
+.ve-gallery-thumb .ve-expressive-screen { border-width: 2px; border-radius: 6px; }
+.ve-gallery-thumb .ve-expressive-screen-tag { display: none; }

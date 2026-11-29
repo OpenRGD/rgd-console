@@ -9,6 +9,7 @@ on:
       - 'apps/web/src/lib/visual-*.ts'
       - 'apps/web/src/lib/eye-composition-result.ts'
       - 'apps/web/src/lib/catalog-snapshot.ts'
+      - 'apps/web/src/fixtures/visual-core-eye-pack.v01.json'
       - 'scripts/*visual*'
       - '.github/workflows/visual-studio-interop.yml'
   workflow_dispatch:
@@ -47,3 +48,12 @@ jobs:
           python scripts/prepare_visual_consumer_fixtures.py --visual _interop/visual --status _interop/status --out _interop/fixtures
       - name: Exercise actual browser consumer validators, no browser or hardware
         run: node --experimental-strip-types scripts/check_visual_consumer_fixtures.mjs _interop/fixtures
+      - name: Guided authoring roundtrip through canonical Python Director
+        run: node --experimental-strip-types scripts/check_visual_sequence_authoring.mjs _interop/visual
+      - name: Verify bundled generic lesson traces against the pinned Python Director
+        run: node --experimental-strip-types scripts/generate_visual_sequence_demos.mjs _interop/visual --check apps/web/src/fixtures/visual-sequence-demos.synthetic.json
+      - name: Verify exact pinned owner eye repertoire bytes
+        run: |
+          cmp _interop/visual/packs/eyes/core-v0.1.json apps/web/src/fixtures/visual-core-eye-pack.v01.json
+          test "$(git -C _interop/visual rev-parse HEAD:packs/eyes/core-v0.1.json)" = fa803d7f79e5d20f5f2f7206add7c329405b0cfc
+          echo 'GALLERY: exact owner pack, 21 recipes'

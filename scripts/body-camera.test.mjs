@@ -33,7 +33,7 @@ test('camera changes do not mutate nominal body or add missing geometry',()=>{
 test('shared interactive viewport keeps camera, joint selection and labels local',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const src=read('apps/web/src/components/body-viewport.tsx'),body=read('apps/web/src/components/sections.tsx'),live=read('apps/web/src/components/robot-live.tsx');
- assert.match(src,/OrbitControls/);assert.match(src,/frameloop="demand"/);assert.match(src,/instance\.dispose\(\)/);assert.match(src,/addEventListener\('change',invalidate\)/);
+ assert.match(src,/OrbitControls/);assert.match(src,/frameloop="demand"/);assert.match(src,/instance\.dispose\(\)/);assert.match(src,/const requestFrame=\(\)=>invalidate\(\)/);assert.match(src,/addEventListener\('change',requestFrame\)/);assert.match(src,/removeEventListener\('change',requestFrame\)/);
  assert.match(src,/MAX_LABELS=48/);assert.match(src,/e\.delta>5/);assert.match(src,/Trasformazione non risolta/);
  assert.match(body,/onSelectJoint=\{setSelectedJoint\}/);assert.match(live,/onSelectJoint=\{selectBodyJoint\}/);assert.match(live,/selectedJoint=\{activeBodyJoint\}/);
  assert.doesNotMatch(src,/apiWrite\(|fetch\(|new WebSocket|localStorage|snapshot\.motors/);

@@ -30,9 +30,10 @@ function CameraRig({points,request}:{points:readonly Vec3[];request:ViewRequest}
   instance.enableRotate=true;instance.enableZoom=true;instance.enablePan=true;
   instance.screenSpacePanning=true;
   instance.minDistance=.15;instance.maxDistance=1500;
-  instance.addEventListener('change',invalidate);
+  const requestFrame=()=>invalidate();
+  instance.addEventListener('change',requestFrame);
   controls.current=instance;
-  return ()=>{controls.current=null;instance.removeEventListener('change',invalidate);instance.dispose();};
+  return ()=>{controls.current=null;instance.removeEventListener('change',requestFrame);instance.dispose();};
  },[camera,gl,invalidate]);
  useLayoutEffect(()=>{
   const instance=controls.current;

@@ -6,6 +6,10 @@ import {BookOpen,ChevronDown,ChevronUp,Copy,Download,Gamepad2,Play,Plus,Trash2,U
 import {checkSimulationLab,labAllowed,simulateSequence,type SimulationRun} from '@/lib/visual-simulation-client';
 import {buildDirectorSteps,changePhase,clearGestureRequests,stateOnlyDraft,GESTURE_OPTIONS,lessonDraft,LESSONS,MAX_DRAFT_ROWS,MAX_INPUT_BYTES,MIC_OPTIONS,newDraft,newRow,PHASE_OPTIONS,readDraft,validateDraft} from '@/lib/visual-sequence-author';
 import type {DraftRow,Gesture,LessonId,Mic,Phase,RequestMode,SampleMode} from '@/lib/visual-sequence-author';
+import type {DirectorFrame} from '@/lib/visual-director-timeline';
+import {LEARNING_GUIDES,rowFromGallery,tutorialFeedback,type GalleryAction} from '@/lib/visual-learning';
+import {CompositionOutputs} from './eye-composition-preview';
+import {phaseLabel,gestureLabel} from './visual-trace-graph';
 
 const INPUT_NAME='director-sequence.input.json';
 const RESULT_NAME='director-sequence.result.json';
@@ -23,7 +27,7 @@ function SampleSelect({label,value,onChange,first}:{label:string;value:SampleMod
   <option value="sample">Nuovo campione sintetico</option><option value="repeat" disabled={first}>Ripeti il precedente (stesso timestamp)</option><option value="missing">Assente</option>
  </select></label>;
 }
-export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robotId:string;onSimulation:(run:SimulationRun|null)=>void;onShowTimeline:()=>void}){
+export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visible,galleryAction}:{robotId:string;onSimulation:(run:SimulationRun|null)=>void;onShowTimeline:()=>void;visible:boolean;galleryAction:GalleryAction|null}){
  const [draft,setDraft]=useState(()=>lessonDraft(robotId,'hello'));
  const [selected,setSelected]=useState<LessonId|null>('hello');
  const [advanced,setAdvanced]=useState(false);
@@ -39,6 +43,9 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
  const pending=useRef<AbortController|null>(null);
  const [lab,setLab]=useState<'checking'|'ready'|'offline'|'disabled'>('checking');
  const [running,setRunning]=useState(false);
+ const [previewFrames,setPreviewFrames]=useState<DirectorFrame[]|null>(null);
+ const [autoPreview,setAutoPreview]=useState(false);
+ const handledGalleryAction=useRef<GalleryAction|null>(null);
  const [probe,setProbe]=useState(0);
  useEffect(()=>{
   if(!labAllowed(window.location.origin,process.env.NEXT_PUBLIC_RGD_VISUAL_LAB)){setLab('disabled');return;}
@@ -53,7 +60,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
  },[probe]);
  useEffect(()=>()=>{revision.current+=1;pending.current?.abort();pending.current=null;},[]);
  function invalidateRun(){
-  pending.current?.abort();pending.current=null;setRunning(false);onSimulation(null);
+  pending.current?.abort();pending.current=null;setRunning(false);setPreviewFrames(null);onSimulation(null);
  }
  function changed(){revision.current+=1;invalidateRun();setDraftEdited(true);setLoading(false);setExported(false);setMessage('');setError('');}
  function edit(i:number,patch:Partial<DraftRow>){
@@ -81,11 +88,23 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
   if(draft.rows.length<=1)return;
   changed();setRowIndex(Math.min(i,draft.rows.length-2));setDraft(d=>({...d,rows:d.rows.filter((_,j)=>j!==i).map((r,j)=>j===0?{...r,delay_ms:0}:r)}));
  }
- function choose(id:LessonId|null){
-  if(!window.confirm('Sostituire la bozza in memoria? Usa Salva bozza per conservare il lavoro.'))return;
+ function loadLesson(id:LessonId|null){
   changed();setSelected(id);setDraft(id===null?newDraft(robotId):lessonDraft(robotId,id));setDraftEdited(false);setRowIndex(0);
   setAdvanced(id==='interrupt'||id==='stale');
  }
+ function choose(id:LessonId|null){
+  if(!window.confirm('Sostituire la bozza in memoria? Usa Salva bozza per conservare il lavoro.'))return;
+  loadLesson(id);
+ }
+ useEffect(()=>{
+  if(!galleryAction||handledGalleryAction.current===galleryAction)return;
+  handledGalleryAction.current=galleryAction;
+  if(galleryAction.kind==='lesson'){loadLesson(galleryAction.lesson);return;}
+  const row=rowFromGallery(galleryAction.scene);
+  if(!row||draft.rows.length>=MAX_DRAFT_ROWS){setError('Impossibile aggiungere la ricetta: repertorio non selezionabile o sequenza piena.');return;}
+  changed();setRowIndex(draft.rows.length);
+  setDraft(d=>({...d,rows:[...d.rows,row]}));setMessage('Ricetta aggiunta come nuovo passaggio. Simula per verificarne il risultato.');
+ },[galleryAction]);
  function removeGestures(){
   changed();setDraft(clearGestureRequests);setMessage('Tutte le richieste di gesto rimosse; stati, tempi e sguardo conservati.');
  }
@@ -116,19 +135,23 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
    setExported(true);setError('');setMessage('Input esportato! Ora usa il motore Python e importa il risultato nella timeline.');
   }catch(e){setError(e instanceof Error?e.message:'Sequenza non valida.');}
  }
- async function runSimulation(){
-  if(lab!=='ready'||pending.current||loading)return;
+ async function runSimulation(mode:'play'|'preview'='play'){
+  if(lab!=='ready'||pending.current||loading||!visible)return;
   const token=++revision.current;
   const controller=new AbortController();pending.current=controller;
   const deadline=window.setTimeout(()=>controller.abort(),15000);
-  setRunning(true);setError('');setMessage('');onSimulation(null);
+  setRunning(true);setError('');setMessage('');
+  if(mode==='play')onSimulation(null);
   try{
    const session=Array.from(window.crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    const steps=buildDirectorSteps(draft,session);
    const frames=await simulateSequence(steps,robotId,controller.signal);
    if(token!==revision.current||controller.signal.aborted)return;
-   onSimulation({title:draft.title+(draftEdited?' · modificata':''),frames});setMessage('Sequenza elaborata. Guarda il risultato nella timeline!');
-   // Workspace opens the result tab without unmounting this draft.
+   setPreviewFrames(frames);
+   if(mode==='play'){
+    onSimulation({title:draft.title+(draftEdited?' · modificata':''),frames});setMessage('Sequenza elaborata. Guarda il risultato nella timeline!');
+   }else setMessage('Anteprima aggiornata: seleziona un passaggio per esplorare il risultato.');
+   // Workspace opens the result tab only for an explicit playback request.
   }catch(e){
    if(token===revision.current)setError(controller.signal.aborted?'Simulazione interrotta o scaduta. Riprova.':e instanceof Error?e.message:'Simulazione non disponibile.');
   }finally{
@@ -136,7 +159,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
    if(pending.current===controller){pending.current=null;setRunning(false);}
   }
  }
- function cancelSimulation(){revision.current+=1;invalidateRun();setMessage('Simulazione annullata. La bozza è conservata.');setError('');}
+ function cancelSimulation(){revision.current+=1;setAutoPreview(false);invalidateRun();setMessage('Simulazione annullata. La bozza è conservata; l’anteprima automatica è sospesa.');setError('');}
  async function copyCommand(){
   try{await navigator.clipboard.writeText(COMMAND);setMessage('Comando copiato. Eseguilo nella repository Visual Feedback, con il file input nella stessa cartella.');}
   catch{setMessage('Copia manualmente il comando qui sotto.');}
@@ -147,10 +170,19 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
  elapsed=0;
  let validation='';
  try{validateDraft(draft,robotId);}catch(e){validation=e instanceof Error?e.message:'Bozza non valida.';}
+ const currentPreview=previewFrames?.[selectedRow]??null;
+ // Opt-in: debounce an edited draft once, never a polling loop or a new request
+ // on mere step selection. Existing revision/abort guards reject late responses.
+ useEffect(()=>{
+  if(!autoPreview||!visible||lab!=='ready'||validation||loading||previewFrames)return;
+  const token=revision.current;
+  const timer=window.setTimeout(()=>{if(token===revision.current)void runSimulation('preview');},500);
+  return()=>window.clearTimeout(timer);
+ },[draft,autoPreview,visible,lab,validation,loading,previewFrames]);
  return <section id="sequence-author" aria-label="Laboratorio sequenze espressive" className="panel overflow-hidden scroll-mt-6">
   <header className="border-b border-line p-5 sm:p-6">
    <div className="flex flex-wrap items-start justify-between gap-3">
-    <div><p className="eyebrow flex items-center gap-2"><Gamepad2 size={16}/> Expression Director · 0.2D</p>
+    <div><p className="eyebrow flex items-center gap-2"><Gamepad2 size={16}/> Expression Director · 0.2E–G</p>
      <h2 className="mt-2 text-xl font-semibold">Laboratorio delle espressioni</h2>
      <p className="mt-2 max-w-3xl text-xs leading-6 text-muted">Crea una piccola storia: scegli cosa succede, quando succede e quale gesto vuoi chiedere. Non serve conoscere il JSON.</p></div>
     <span className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-semibold text-amber-200">GIOCO DIDATTICO · SOLO SIMULAZIONE</span>
@@ -163,7 +195,12 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
     className={'rounded-xl border p-4 text-left hover:border-mint/50 '+(selected===l.id?'border-mint/50 bg-mint/5':'border-line bg-[#0b1824]')}>
     <span className="text-[10px] font-semibold tracking-widest text-mint">{l.tag}</span><span className="mt-2 block text-sm font-semibold">{l.title}</span>
     <span className="mt-2 block text-xs leading-5 text-muted">{l.description}</span></button>)}</div>
-   {selected&&<div className="rounded-lg border border-mint/20 bg-mint/5 p-3 text-xs leading-5 text-mint"><BookOpen size={15} className="mr-2 inline"/>{LESSONS.find(l=>l.id===selected)?.tip}</div>}
+   {selected&&<details className="rounded-xl border border-mint/25 bg-mint/5 p-3" open>
+    <summary className="cursor-pointer text-xs font-semibold text-mint"><BookOpen size={15} className="mr-2 inline"/>{LEARNING_GUIDES[selected].title}</summary>
+    <p className="mt-2 text-xs text-slate-200">{LEARNING_GUIDES[selected].question}</p>
+    <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-5 text-muted">{LEARNING_GUIDES[selected].steps.map(step=><li key={step}>{step}</li>)}</ol>
+    {previewFrames?<p role="status" className="mt-3 rounded-lg border border-line p-3 text-xs leading-5 text-mint">{tutorialFeedback(selected,previewFrames)?LEARNING_GUIDES[selected].success:LEARNING_GUIDES[selected].hint}</p>:<p className="mt-2 text-[11px] text-muted">Il riscontro appare dopo un calcolo reale della sequenza.</p>}
+   </details>}
    <div className="flex flex-wrap items-end gap-3 border-y border-line py-4">
     <label className="min-w-[200px] flex-1 text-xs text-muted">Nome della sequenza<input className={control} value={draft.title} maxLength={80} onChange={e=>{changed();setDraft(d=>({...d,title:e.target.value}));}}/></label>
     <button type="button" onClick={()=>setAdvanced(a=>!a)} aria-pressed={advanced} className={button}>{advanced?'Mostra controlli essenziali':'Mostra controlli avanzati'}</button>
@@ -177,7 +214,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
       <p className="mt-1 text-xs leading-5 text-muted">{lab==='ready'?'Ogni simulazione usa il Director originale. Non comanda alcun dispositivo.':lab==='offline'?'Il laboratorio non risponde. Puoi riprovare o usare le demo e l’export.':lab==='disabled'?'Le demo e l’export funzionano qui; per simulare direttamente apri il laboratorio locale dedicato.':'Verifica del collegamento al laboratorio locale.'}</p></div>
      <div className="flex flex-wrap gap-2">
       {lab==='offline'&&<button type="button" className={button} onClick={()=>setProbe(n=>n+1)}>Riprova collegamento</button>}
-      {running?<button type="button" className={button} onClick={cancelSimulation}>Annulla</button>:<button type="button" disabled={lab!=='ready'||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={runSimulation}><Play size={16}/> Simula la sequenza</button>}
+      {running?<button type="button" className={button} onClick={cancelSimulation}>Annulla</button>:<button type="button" disabled={lab!=='ready'||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={()=>void runSimulation('play')}><Play size={16}/> Simula la sequenza</button>}
       {running&&<span role="status" className="self-center text-xs text-mint">Director al lavoro…</span>}
      </div>
     </div>
@@ -210,6 +247,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
      </div>
      <button type="button" disabled={draft.rows.length>=MAX_DRAFT_ROWS} onClick={add} className={primary+' mt-3 w-full justify-center disabled:opacity-40'}><Plus size={16}/> Aggiungi passaggio</button>
     </div>
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(250px,.75fr)]">
     <div className="min-w-0">{draft.rows.map((r,i)=>{
     elapsed+=r.delay_ms;
     if(i!==selectedRow)return null;
@@ -225,7 +263,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
        <button type="button" onClick={()=>remove(i)} disabled={draft.rows.length===1} className={button} aria-label={'Elimina passaggio '+(i+1)}><Trash2 size={14}/></button>
       </div>
      </div>
-     <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+     <div className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className="text-xs text-muted">Attesa dal precedente (secondi)<input type="number" min={i===0?0:0.001} max={i===0?0:10} step={0.001} disabled={i===0} className={control} value={r.delay_ms/1000} onChange={e=>edit(i,{delay_ms:Math.round(Number(e.target.value)*1000)})}/></label>
       <label className="text-xs text-muted">Cosa sta facendo?
        <select className={control} disabled={r.voice_mode!=='sample'} value={r.phase} onChange={e=>edit(i,changePhase(r,e.target.value as Phase))}>
@@ -247,7 +285,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
        <SampleSelect label="Microfono" value={r.mic_mode} first={i===0} onChange={mic_mode=>edit(i,{mic_mode})}/>
        <SampleSelect label="Sguardo" value={r.gaze_mode} first={i===0} onChange={gaze_mode=>edit(i,{gaze_mode})}/>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2">
        <label className="text-xs text-muted">Stato microfono<select disabled={r.mic_mode!=='sample'} className={control} value={r.mic} onChange={e=>edit(i,{mic:e.target.value as Mic})}>{MIC_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
        <label className="text-xs text-muted">Collegamento display<select className={control} value={r.link} onChange={e=>edit(i,{link:e.target.value as DraftRow['link']})}><option value="ready">Disponibile</option><option value="connecting">In connessione</option><option value="lost">Perso</option></select></label>
        <label className="text-xs text-muted">X <span className="font-mono">{r.gaze_x.toFixed(2)}</span><input disabled={r.gaze_mode!=='sample'} className="mt-2 block w-full accent-emerald-400" type="range" min="-.6" max=".6" step=".05" value={r.gaze_x} onChange={e=>edit(i,{gaze_x:Number(e.target.value)})}/></label>
@@ -263,6 +301,19 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
      </div>}
     </article>;
    })}</div>
+    <aside aria-label="Anteprima passaggio selezionato" className="min-w-0 space-y-3 rounded-xl border border-mint/25 bg-[#0b1722] p-4">
+     <div><p className="eyebrow">Anteprima dal Director</p><h3 className="mt-1 text-sm font-semibold">Passaggio {selectedRow+1}</h3></div>
+     <p className="text-[11px] leading-5 text-muted">Il motore elabora l’intera sequenza: il gesto può dipendere da un passaggio precedente. Seleziona un altro passaggio per vedere il suo risultato.</p>
+     {currentPreview?<div className="space-y-3" aria-label="Risultato anteprima calcolato">
+       <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-md border border-line px-2 py-1">{phaseLabel(currentPreview.composition.functional_scene)}</span><span className="rounded-md border border-line px-2 py-1">{gestureLabel(currentPreview.composition.social_overlay?.scene??null)}</span></div>
+       <div className="ve-director-snapshot"><CompositionOutputs data={currentPreview.composition} compact/></div>
+       <p className="text-[11px] text-muted">Decisione: <code>{currentPreview.gesture_decision}</code> · campione originale della simulazione.</p>
+     </div>:<div className="grid min-h-[120px] place-items-center rounded-lg border border-dashed border-line p-3 text-center text-xs text-muted">{running?'Calcolo in corso…':lab==='ready'?'Calcola l’anteprima per vedere gli occhi e l’anello di questo passaggio.':'Motore locale non disponibile. Esplora le ricette nella galleria.'}</div>}
+     <button type="button" disabled={lab!=='ready'||!!validation||loading||running} onClick={()=>void runSimulation('preview')} className={primary+' w-full justify-center disabled:opacity-40'}>{running?'Calcolo…':'Calcola anteprima'}</button>
+     <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={autoPreview} onChange={e=>setAutoPreview(e.target.checked)} disabled={lab!=='ready'} className="accent-emerald-400"/> Anteprima automatica</label>
+     <p className="text-[10px] leading-5 text-muted">Automatica solo se attivata, dopo una modifica e nella vista Costruisci. Nessuna esecuzione sui dispositivi.</p>
+    </aside>
+   </div>
    </div>
    {validation&&<p role="alert" className="text-xs text-amber-200">{validation}</p>}
    <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold text-mint">Guida rapida · cosa posso sperimentare?</summary>
@@ -277,7 +328,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline}:{robo
     <h3 className="text-sm font-semibold">Pronto a scoprire il risultato?</h3>
     <p className="mt-2 text-xs leading-5 text-muted">La bozza è in memoria. Simula per elaborarla nel laboratorio locale e riprodurre il risultato; esporta per usare il Director offline separatamente. Nessuna operazione sul robot.</p>
     {validation&&<p role="alert" className="mt-3 text-xs text-amber-200">{validation}</p>}
-    <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={lab!=='ready'||running||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={runSimulation}><Play size={16}/> {running?'Elaborazione…':'Simula e riproduci'}</button><button type="button" disabled={!!validation||loading} className={primary+' disabled:opacity-40'} onClick={exportInput}><Download size={15}/> Esporta input per il Director</button>
+    <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={lab!=='ready'||running||!!validation||loading} className={primary+' disabled:opacity-40'} onClick={()=>void runSimulation('play')}><Play size={16}/> {running?'Elaborazione…':'Simula e riproduci'}</button><button type="button" disabled={!!validation||loading} className={primary+' disabled:opacity-40'} onClick={exportInput}><Download size={15}/> Esporta input per il Director</button>
      <button type="button" onClick={onShowTimeline} className={button}>Vai alla riproduzione →</button></div>
     <details open={exported||undefined} className="mt-4 rounded-lg border border-line p-3">
      <summary className="cursor-pointer text-xs font-semibold">Alternativa offline · elaborazione manuale</summary>

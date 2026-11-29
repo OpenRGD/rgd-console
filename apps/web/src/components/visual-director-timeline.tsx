@@ -9,6 +9,7 @@ import type { DirectorFrame, PlaybackSpeed } from '@/lib/visual-director-timelin
 import { LESSONS, type LessonId } from '@/lib/visual-sequence-author';
 import { loadLessonDemo, DEMO_SCOPE } from '@/lib/visual-sequence-demo';
 import type {SimulationRun} from '@/lib/visual-simulation-client';
+import { VisualTraceGraph } from './visual-trace-graph';
 import './visual-director-timeline.css';
 
 const DECISION_LABELS:Record<DirectorFrame['gesture_decision'],string>={
@@ -157,6 +158,7 @@ export function VisualDirectorTimeline({robotId,simulation,visible,onEditSequenc
           </select></label>
         <button type="button" onClick={exportFrame} className="ml-auto inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs"><Download size={14}/> Esporta frame</button>
       </div>
+      <VisualTraceGraph frames={frames} index={index} onSelect={select}/>
       <div className="rounded-xl border border-line bg-[#0b1722] p-4">
         <div className="flex flex-wrap justify-between gap-2 text-xs">
           <span>Frame {index+1}/{frames.length} · sequenza {frame.sequence}</span>

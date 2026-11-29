@@ -70,6 +70,12 @@ try{
  }
  const original=await simulate();
  assert.deepEqual(await phases(),['idle','idle','listening','thinking','speaking','idle']);
+ const graph=timeline.getByRole('region',{name:'Timeline grafica dei campioni'});
+ await graph.waitFor();
+ await graph.getByRole('button',{name:/^Campione 3 ·/}).click();
+ assert.equal(await timeline.getByLabel('Seleziona frame timeline').inputValue(),'2');
+ assert.equal(await graph.getByRole('button',{name:/^Campione 3 ·/}).getAttribute('aria-pressed'),'true');
+ assert.equal(await graph.getByRole('button',{name:/^Campione \d+ ·/}).count(),6);
  // Leaving the player pauses it; revisiting preserves the selected trace.
  await timeline.getByRole('button',{name:'Inizio',exact:true}).click();
  await timeline.getByRole('button',{name:'Riproduci questa traccia',exact:true}).click();
@@ -107,11 +113,71 @@ try{
  const edited=await simulate();
  assert.equal(edited[0].composition.functional_scene,'speaking');
  assert.deepEqual(await phases(),['speaking',...Array(5).fill('thinking')]);
+ // Adjacent preview uses the full canonical trace and stays in the editor.
+ await toEditor();await selectStep(0);
+ const preview=author.getByRole('complementary',{name:'Anteprima passaggio selezionato'});
+ const calculated=preview.locator('[aria-label="Risultato anteprima calcolato"]');
+ await calculated.waitFor();
+ assert.ok(await preview.getByLabel('Ring preview #00FF46',{exact:true}).isVisible());
+ let requests=0;
+ page.on('request',r=>{if(r.url().endsWith('/__visual_simulation/run')&&r.method()==='POST')requests++;});
+ await selectStep(1);assert.ok(await preview.getByLabel('Ring preview #9600FF',{exact:true}).isVisible());
+ assert.equal(requests,0,'selecting a cached sample must not call Python again');
+ await states.selectOption('idle');await calculated.waitFor({state:'detached'});
+ const previewResponse=page.waitForResponse(r=>r.url().endsWith('/__visual_simulation/run')&&r.request().method()==='POST');
+ await preview.getByRole('button',{name:'Calcola anteprima',exact:true}).click();
+ const pr=await previewResponse;assert.equal(pr.status(),200);await calculated.waitFor();
+ assert.equal((await pr.json()).frames[1].composition.functional_scene,'idle');
+ assert.equal(await editTab.getAttribute('aria-selected'),'true');
+ assert.ok(await preview.getByLabel('Ring preview #FFFFFF',{exact:true}).isVisible());
+ await preview.getByLabel('Anteprima automatica',{exact:true}).check();
+ const autoResponse=page.waitForResponse(r=>r.url().endsWith('/__visual_simulation/run')&&r.request().method()==='POST');
+ await states.selectOption('error');
+ const ar=await autoResponse;assert.equal(ar.status(),200);await calculated.waitFor();
+ assert.equal((await ar.json()).frames[1].composition.functional_scene,'error');
+ assert.ok(await preview.getByLabel('Ring preview #FF0000',{exact:true}).isVisible());
+ await preview.getByLabel('Anteprima automatica',{exact:true}).uncheck();
+ // Gallery is pinned, filterable and adds an explicit draft row without replacing it.
+ await mainTab('3 · Esplora').click();
+ const gallery=page.getByRole('region',{name:'Esplora le espressioni'});
+ await gallery.waitFor();
+ const recipes=gallery.getByRole('button',{name:/^Ricetta /});
+ assert.equal(await recipes.count(),21);
+ await gallery.getByRole('button',{name:'Gesti sociali',exact:true}).click();
+ assert.equal(await recipes.count(),7);
+ await gallery.getByRole('button',{name:'Ricetta Curiosità grafica',exact:true}).click();
+ await gallery.getByRole('button',{name:'Aggiungi alla sequenza',exact:true}).click();
+ await author.waitFor();
+ await author.getByRole('button',{name:'Modifica passaggio 7',exact:true}).waitFor();
+ assert.equal(await stepButtons.count(),7);
+ assert.equal(await title.inputValue(),'Esperimento workspace');
+ assert.equal(await author.getByRole('button',{name:'Modifica passaggio 7',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await author.locator('label').filter({hasText:'Quale espressione chiedere?'}).locator('select').inputValue(),'curious');
+ await calculated.waitFor({state:'detached'});
+ await mainTab('3 · Esplora').click();
+ await gallery.getByRole('button',{name:'Solo repertorio',exact:true}).click();
+ assert.equal(await recipes.count(),1);
+ assert.equal(await gallery.getByRole('button',{name:'Aggiungi alla sequenza',exact:true}).count(),0);
+ await gallery.getByRole('button',{name:'Inizia: Un imprevisto!',exact:true}).click();
+ await author.waitFor();
+ await author.getByText('Missione 2 · Priorità e interruzioni',{exact:true}).waitFor();
+ assert.equal(await stepButtons.count(),5);
+ const tutorialResponse=page.waitForResponse(r=>r.url().endsWith('/__visual_simulation/run')&&r.request().method()==='POST');
+ await preview.getByRole('button',{name:'Calcola anteprima',exact:true}).click();
+ assert.equal((await tutorialResponse).status(),200);
+ await author.getByText(/Il risultato contiene un’interruzione e un duplicato ignorato/).waitFor();
+ // Restore lesson for mobile layout acceptance and verify gallery scroll containment.
+ await author.getByRole('button',{name:/Il primo saluto/}).click();
  // Mobile: tab panels hide other activities and authoring remains compact.
  await page.setViewportSize({width:390,height:844});await toEditor();
  assert.equal(await states.count(),1);assert.equal(await stepButtons.count(),6);await onePanel();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile page should not overflow horizontally');
+ await mainTab('3 · Esplora').click();
+ await gallery.getByRole('button',{name:'Tutte',exact:true}).click();
+ assert.equal(await recipes.count(),21);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile gallery should not overflow horizontally');
  console.log(JSON.stringify({browser:'chromium',actualHttp:true,mainTabs:5,diagnosticViews:2,oneVisiblePanel:true,keyboardNavigation:true,
+   traceGraph:true,previewCached:true,previewRecomputed:true,automaticPreview:true,galleryRecipes:21,galleryAppend:true,tutorialFeedback:true,
    compactEditor:true,editOperations:true,draftPreserved:true,hiddenPlaybackPaused:true,mobile:true,
    original:6,uniformWithGestures:6,uniformBaseOnly:6,staleDemoCleared:true,editedRerun:6,newSessionEachRun:true,physicalAuthority:false}));
 }finally{await browser.close();}

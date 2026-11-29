@@ -49,5 +49,5 @@ jobs:
         run: node --experimental-strip-types scripts/check_visual_consumer_fixtures.mjs _interop/fixtures
       - name: Guided authoring roundtrip through canonical Python Director
         run: node --experimental-strip-types scripts/check_visual_sequence_authoring.mjs _interop/visual
-      - name: Generate pinned generic lesson traces for review
-        run: node --experimental-strip-types scripts/generate_visual_sequence_demos.mjs _interop/visual --emit-base64
+      - name: Verify bundled generic lesson traces against the pinned Python Director
+        run: node --experimental-strip-types scripts/generate_visual_sequence_demos.mjs _interop/visual --check apps/web/src/fixtures/visual-sequence-demos.synthetic.json

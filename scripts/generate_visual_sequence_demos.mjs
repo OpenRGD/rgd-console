@@ -26,10 +26,6 @@ try {
   const filename=resolve(process.argv[4]);
   assert.deepEqual(JSON.parse(readFileSync(filename,'utf8')),bundle,'Regenerate the demo traces with the exact owner if the lesson inputs change.');
   console.log('GUIDED DEMOS: pinned canonical trace bundle matches all three lessons');
- } else if(process.argv[3]==='--emit-base64'){
-  const encoded=Buffer.from(output).toString('base64');
-  for(let i=0;i<encoded.length;i+=3000) console.log('GUIDED_DEMO_CHUNK '+String(i/3000).padStart(4,'0')+' '+encoded.slice(i,i+3000));
-  console.log('GUIDED_DEMO_COMPLETE '+Math.ceil(encoded.length/3000));
  }else{
   if(!process.argv[3])throw Error('Explicit output file required');
   writeFileSync(resolve(process.argv[3]),output,{flag:'wx'});

@@ -61,32 +61,29 @@ function useWorkspaceState(enabled:boolean) {
   registryRequest.current={controller,serial:requestSerial};
   const epoch=selectionRef.current.epoch;
   const current=()=>!controller.signal.aborted&&registryRequest.current?.serial===requestSerial;
+  let list:RobotRecord[];
   try{
-   const list=await apiGet<unknown>('/robots',controller.signal);
+   const value=await apiGet<unknown>('/robots',controller.signal);
    if(!current())return;
-   if(!validRobotRegistry(list))throw Error('Invalid registry');
-   registryRef.current=list;loadedRegistry.current=true;
-   setRegistry(old=>({robots:list,revision:old.revision+1}));
-   setApiError(null);
-   if(preferredId!==undefined&&selectionRef.current.epoch===epoch){
-    if(list.some(r=>r.id===preferredId)){
-     applyIntent({kind:'robot',id:preferredId});rememberRobot(preferredId);replaceRobotQuery(preferredId);
-    }else{
-     applyIntent({kind:'robot',id:preferredId});
-     throw Error('Istanza non presente nel registro aggiornato.');
-    }
-   }else if(selectionRef.current.intent?.kind==='default'&&list[0]){
-    applyIntent({kind:'robot',id:list[0].id});
-   }
+   if(!validRobotRegistry(value))throw Error('Invalid registry');
+   list=value;
   }catch(error){
    if(!current())return;
-   if(!loadedRegistry.current||!validRobotRegistry(registryRef.current)){
-    registryRef.current=[];setRegistry(old=>({robots:[],revision:old.revision+1}));
-   }else if(preferredId===undefined||!(error instanceof Error&&error.message==='Istanza non presente nel registro aggiornato.')){
-    registryRef.current=[];loadedRegistry.current=false;setRegistry(old=>({robots:[],revision:old.revision+1}));
-   }
+   registryRef.current=[];loadedRegistry.current=false;
+   setRegistry(old=>({robots:[],revision:old.revision+1}));
    setApiError('Registro robot non disponibile o non valido. Verifica il backend e riprova.');
    throw error;
+  }
+  if(!current())return;
+  registryRef.current=list;loadedRegistry.current=true;
+  setRegistry(old=>({robots:list,revision:old.revision+1}));
+  setApiError(null);
+  if(preferredId!==undefined&&selectionRef.current.epoch===epoch){
+   applyIntent({kind:'robot',id:preferredId});
+   if(!list.some(r=>r.id===preferredId))throw Error('Istanza non presente nel registro aggiornato.');
+   rememberRobot(preferredId);replaceRobotQuery(preferredId);
+  }else if(selectionRef.current.intent?.kind==='default'&&list[0]){
+   applyIntent({kind:'robot',id:list[0].id});
   }
  },[applyIntent]);
  useEffect(()=>{
@@ -183,7 +180,7 @@ const WorkspaceContext=createContext<WorkspaceValue|null>(null);
 function RouteSelection({apply}:{apply:(query:string)=>void}){
  const query=useSearchParams().toString();
  const pathname=usePathname();
- useLayoutEffect(()=>{apply(query);},[pathname,query,apply]);
+ useLayoutEffect(()=>{apply(window.location.search);},[pathname,query,apply]);
  return null;
 }
 export function ConsoleWorkspaceProvider({children}:{children:ReactNode}){

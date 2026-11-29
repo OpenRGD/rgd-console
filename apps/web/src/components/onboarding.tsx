@@ -66,7 +66,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
   </div>;
 }
 
-export function OnboardingWizard({ selectedRobot, selectedModel:model, workspaceScope, onCreated }: { selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId: string) => Promise<void> }) {
+export function OnboardingWizard({ selectedRobot, selectedModel:model, workspaceScope, onCreated }: { selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId?: string) => Promise<void> }) {
   const [step, setStep] = useState(0);
   const [models, setModels] = useState<ImportedModel[]>([]);
   const [modelId, setModelId] = useState('');
@@ -83,7 +83,7 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const robotId = selectedRobot?.rgd_model_id ? selectedRobot.id : null;
-  const currentDetails=details?.scope===workspaceScope?details:null;
+  const currentDetails=workspaceScope!==null&&details?.scope===workspaceScope?details:null;
   const readiness=currentDetails?.readiness??null, discovery=currentDetails?.discovery??null, bindings=currentDetails?.bindings??[];
   const halInspection=model&&currentDetails?.hal?.model_id===model.model_id&&currentDetails.hal.source_profile_sha256===model.source_sha256?currentDetails.hal:null;
   const halError=currentDetails?.halError??(model&&currentDetails?.hal&&!halInspection?'Risposta HAL non associata al modello selezionato':null);
@@ -117,7 +117,7 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
   }, []);
   useLayoutEffect(()=>{
     scopeRef.current={scope:workspaceScope,robotId};
-    setDetails(null);setComponentId('');setEndpointHint('');
+    setDetails(null);setComponentId('');setEndpointHint('');setError(null);setNotice(null);
     if(selectedRobot?.rgd_model_id)setModelId(selectedRobot.rgd_model_id);
     if(!robotId)setStep(old=>old>=2?1:old);
     return ()=>{requestRef.current?.abort();scopeRef.current={scope:null,robotId:null};};
@@ -144,9 +144,10 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
       const data = new FormData(); data.append('file', file, file.name);
       const imported = await apiWrite<ImportedModel>('/models/import', data);
       setModels(existing => [...existing.filter(m => m.model_id !== imported.model_id), imported]);
+      if(scopeRef.current.scope!==workspaceScope)return;
       setModelId(imported.model_id); setRobotName(imported.name);
       setNotice('Profilo importato per ispezione. Crea ora una distinta istanza fisica.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Import fallito'); }
+    } catch (e) { if(scopeRef.current.scope===workspaceScope)setError(e instanceof Error ? e.message : 'Import fallito'); }
     finally { setBusy(false); }
   };
   const uploadHostInventory = async (file: File | undefined) => {
@@ -174,6 +175,8 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
     setBusy(true); setError(null); setNotice(null);
     try {
       const robot = await apiWrite<RobotRecord>('/instances', { model_id: modelId, name: robotName.trim() });
+      // A late registration must not replace a newer explicit selection.
+      if(scopeRef.current.scope!==workspaceScope){await onCreated();return;}
       await onCreated(robot.id);
       setStep(2);
       setNotice(`Istanza ${robot.name} registrata. Nessun dispositivo fisico è stato attivato.`);
@@ -198,7 +201,7 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
       if(scopeRef.current.scope!==workspaceScope)return;
       setEndpointHint('');
       setNotice('Associazione salvata come BOZZA NON VERIFICATA. Nessuna connessione hardware.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Binding non salvato'); }
+    } catch (e) { if(scopeRef.current.scope===workspaceScope)setError(e instanceof Error ? e.message : 'Binding non salvato'); }
     finally { setBusy(false); }
   };
 

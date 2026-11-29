@@ -28,10 +28,10 @@ try{
  function statusModel(robot,status){return status==='ready'?robot.rgd_model_id:'';}
  await page.goto(base+'/overview?robot='+a.id);await scope(a);
  const originalDigest=await badge().getAttribute('data-source-sha256');assert.match(originalDigest,/^sha256:[a-f0-9]{64}$/);
- await page.getByRole('link',{name:'Body',exact:true}).click();await scope(a);
- await page.getByRole('link',{name:'Apri Robot Live'}).click();await scope(a);
+ await page.getByRole('link',{name:'Body',exact:true}).click();await page.waitForURL('**/body');await scope(a);
+ await page.getByRole('link',{name:'Apri Robot Live'}).click();await page.waitForURL('**/live');await scope(a);
  assert.equal(await badge().getAttribute('data-source-sha256'),originalDigest);
- await page.getByRole('link',{name:'Torna alla Console'}).click();await scope(a);
+ await page.getByRole('link',{name:'Torna alla Console'}).click();await page.waitForURL('**/overview');await scope(a);
  assert.equal(modelGets.filter(u=>u.endsWith('/'+a.id+'/model')).length,1,'one model read across routes');
  assert.equal(sockets.filter(u=>u.endsWith('robot_id='+a.id)).length,1,'one stream across routes');
  await page.locator('#robot-selector').selectOption(c.id);await scope(c);
@@ -40,7 +40,7 @@ try{
  assert.notEqual(await badge().getAttribute('data-source-sha256'),originalDigest);
  await page.reload();await scope(b);
  // Explicit unknown ID never falls back to the persisted selection.
- await page.goto(base+'/overview?robot=missing-fixture');await scope({id:'',rgd_model_id:null},'none');
+ await page.goto(base+'/overview?robot=missing-fixture');await page.getByRole('alert').filter({hasText:'Robot richiesto non presente'}).waitFor();await scope({id:'',rgd_model_id:null},'none');
  assert.equal(await page.locator('#robot-selector').inputValue(),'');
  await page.locator('#robot-selector').selectOption(a.id);await scope(a);
  const noModel=rows.find(r=>!r.rgd_model_id);assert.ok(noModel);

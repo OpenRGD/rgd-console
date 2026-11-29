@@ -2,9 +2,9 @@
 import type { ConsoleEvent, ImportedModel, RobotRecord } from './contracts.ts';
 
 export type RobotIntent = {kind:'default'} | {kind:'robot';id:string} | {kind:'invalid'};
-const robotId = (v:unknown):v is string => typeof v==='string' && v.length>0 && v.length<=256 && /^[a-z0-9-]+$/.test(v);
-const modelId = (v:unknown):v is string => typeof v==='string' && /^rgd-[a-f0-9]{20}$/.test(v);
-const digest = (v:unknown):v is string => typeof v==='string' && /^sha256:[a-f0-9]{64}$/.test(v);
+const robotId = (v:unknown):v is string => typeof v==='string' && v.length>0 && v.length<=256 && !/[^a-z0-9-]/.test(v);
+const modelId = (v:unknown):v is string => typeof v==='string' && v.length===24 && /^rgd-[a-f0-9]{20}$/.test(v);
+const digest = (v:unknown):v is string => typeof v==='string' && v.length===71 && /^sha256:[a-f0-9]{64}$/.test(v);
 const record = (v:unknown):v is Record<string,unknown> => !!v && typeof v==='object' && !Array.isArray(v);
 const stringList = (v:unknown):v is string[] => Array.isArray(v) && v.every(x=>typeof x==='string');
 const idList = (v:unknown):boolean => Array.isArray(v) && v.every(x=>record(x)&&typeof x.id==='string');
@@ -18,7 +18,7 @@ export function initialRobotIntent(search:string,stored:string|null):RobotIntent
  return parseRobotQuery(search)??(stored===null?{kind:'default'}:robotId(stored)?{kind:'robot',id:stored}:{kind:'invalid'});
 }
 export function sameIntent(a:RobotIntent|null,b:RobotIntent):boolean {
- return a?.kind===b.kind&&(a.kind!=='robot'||(b.kind==='robot'&&a.id===b.id));
+ return a!==null&&a.kind===b.kind&&(a.kind!=='robot'||(b.kind==='robot'&&a.id===b.id));
 }
 export function resolveRobot(robots:readonly RobotRecord[],intent:RobotIntent|null):RobotRecord|null {
  if(intent?.kind==='robot')return robots.find(r=>r.id===intent.id)??null;

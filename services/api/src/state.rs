@@ -325,8 +325,10 @@ impl AppState {
         let model = self.find_model(&robot.rgd_model_id?).await?;
         if !robot_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
             || !model.model_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') { return None; }
+        let digest = model.source_sha256.strip_prefix("sha256:")?;
+        if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) { return None; }
         let path = self.data_dir.join("calibration_versioned_previews").join(version)
-            .join(format!("{}--{}.json", robot_id, model.model_id));
+            .join(format!("{}--{}.json", robot_id, digest));
         Some((path, model))
     }
 
@@ -338,7 +340,7 @@ impl AppState {
             && report.get("source_integrity").and_then(|v| v.as_str()) == Some("canonical_not_verified")
             && report.get("actuation_enabled").and_then(|v| v.as_bool()) == Some(false)
             && report.get("physical_calibration_certified").and_then(|v| v.as_bool()) == Some(false)
-            && report.get("inspection").is_some_and(|v| crate::module_manager::versioned_identity(v, version))
+            && report.get("inspection").is_some_and(|v| crate::module_manager::valid_calibration_payload(v, Some(version)))
     }
 
     pub async fn save_versioned_calibration_preview(&self, robot_id: &str, version: &str, report: &serde_json::Value) -> Result<(), String> {

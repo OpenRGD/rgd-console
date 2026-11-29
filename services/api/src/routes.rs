@@ -173,6 +173,7 @@ async fn calibration_inspect_inner(robot_id: String, state: AppState, version: O
     }
     let bytes = tokio::fs::read(&archive_path).await.map_err(|_| fail(
         StatusCode::INTERNAL_SERVER_ERROR, "archive_read_failed", "Impossibile leggere l'archivio ZIP"))?;
+    if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 { return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "unsafe_archive", "Archivio ZIP oltre limite")); }
     let actual_digest = format!("sha256:{:x}", Sha256::digest(&bytes));
     if actual_digest != model.source_sha256 {
         return Err(fail(StatusCode::CONFLICT, "archive_integrity_mismatch", "Archivio originale modificato: ispezione rifiutata"));

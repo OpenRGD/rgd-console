@@ -169,13 +169,21 @@ async fn inspect_calibration_inner(zip_bytes: Vec<u8>, version: Option<&str>) ->
             body.get("error").and_then(Value::as_str).unwrap_or("Ispezione Calibration rifiutata"),
         ));
     }
-    let report = body.get("report").ok_or_else(|| ManagerError::new(StatusCode::BAD_GATEWAY, "Report CAL-0.2 mancante"))?;
+    let declared_only = valid_calibration_payload(&body, version);
+    if !declared_only {
+        return Err(ManagerError::new(StatusCode::BAD_GATEWAY, "Provenienza o invarianti di sicurezza CAL-0.2 non validi"));
+    }
+    Ok(body)
+}
+
+pub fn valid_calibration_payload(body: &Value, version: Option<&str>) -> bool {
+    let Some(report) = body.get("report") else { return false; };
     let identity = match version {
-        Some(v) => versioned_identity(&body, v),
+        Some(v) => versioned_identity(body, v),
         None => body.get("inspection_contract").and_then(Value::as_str) == Some("console.passive-calibration.v0.4b")
             && body.get("module_version").and_then(Value::as_str) == Some("0.2.0")
     };
-    let declared_only = identity
+    identity
         && body.get("actuation_enabled").and_then(Value::as_bool) == Some(false)
         && body.get("physical_calibration_certified").and_then(Value::as_bool) == Some(false)
         && body.get("module_id").and_then(Value::as_str) == Some("org.openrgd.calibration")
@@ -191,11 +199,7 @@ async fn inspect_calibration_inner(zip_bytes: Vec<u8>, version: Option<&str>) ->
         && report.get("parameters").and_then(Value::as_array).is_some_and(|params| params.iter().all(|p|
             p.get("stored_measurements").and_then(Value::as_array).is_some_and(|m| m.is_empty())
             && matches!(p.get("coverage").and_then(Value::as_str), Some("absent" | "declared_only"))))
-        && body.get("evidence_class").and_then(Value::as_str) == Some("declared_profile_only_not_physical_observation");
-    if !declared_only {
-        return Err(ManagerError::new(StatusCode::BAD_GATEWAY, "Provenienza o invarianti di sicurezza CAL-0.2 non validi"));
-    }
-    Ok(body)
+        && body.get("evidence_class").and_then(Value::as_str) == Some("declared_profile_only_not_physical_observation")
 }
 
 #[cfg(test)]

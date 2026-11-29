@@ -132,6 +132,13 @@ def seed(robots):
         err=call('/api/v1/robots/'+robot['id']+'/calibration/inspect',data=b'{}',expected=422)
         require(err['code']=='calibration_inspect_failed','Unexpected CAL refusal')
         require(call('/api/v1/robots/'+robot['id']+'/calibration/last') is None,'Failed inspection saved report')
+        for version, expected in [('0.2.0',422),('0.2.1',409)]:
+            base='/api/v1/robots/'+robot['id']+'/calibration/versioned/'+version
+            require(call(base+'/last') is None,'Unexpected versioned cache')
+            payload=json.dumps({'module_id':'org.openrgd.calibration','module_version':version}).encode()
+            err=call(base+'/inspect',data=payload,expected=expected)
+            require(err['code']=='calibration_inspect_failed','Unexpected versioned refusal')
+            require(call(base+'/last') is None,'Failed versioned inspection saved report')
         registered.append((robot['id'],model['model_id']))
     require(registered[0][0]!=registered[1][0] and registered[0][1]!=registered[1][1],'Instance collision')
     for robot_id,model_id in registered:

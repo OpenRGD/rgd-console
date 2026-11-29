@@ -54,7 +54,9 @@ test('JSON schemas parse and required fields map to Rust structs', () => {
 test('routing exposes limited profile and registry writes without motor endpoints', () => {
   const source = file('services/api/src/routes.rs');
   const registered = [...source.matchAll(/\.route\("([^"]+)",\s*get\(/g)].map(x => x[1]);
-  assert.equal(registered.length, 26); // read-only HAL preview endpoint added
+  assert.equal(registered.length, 27); // exact versioned CAL last endpoint added
+  assert.ok(registered.includes('/api/v1/robots/{id}/calibration/versioned/{version}/last'));
+  assert.match(source,/\.route\("\/api\/v1\/robots\/\{id\}\/calibration\/versioned\/\{version\}\/inspect", axum::routing::post\(calibration_inspect_versioned\)/);
   assert.ok(registered.includes('/api/v1/stream'));
   assert.ok(registered.includes('/api/v1/robots/{id}/telemetry'));
   assert.ok(registered.includes('/api/v1/robots/{id}/hal-declarations'));
@@ -291,7 +293,9 @@ test('v0.4B frontend separates nominal declarations from physical observations',
   assert.match(manager, /CAL_PINS\[v\]/);
   assert.match(ui, /current_robot_position_observed === false/);
   assert.match(ui, /physical_drift_evaluated === false/);
-  assert.match(ui, /apiWrite<CalibrationInspection>/);
+  assert.match(ui, /apiWrite<Preview>/);
+  assert.match(ui, /module_version:version/);
+  assert.match(ui, /calibration\/versioned/);
   assert.match(ui, /robot\.kind === 'physical' && !!robot\.rgd_model_id/);
   assert.match(ui, /Esporta JSON/);
   assert.match(file('apps/web/src/lib/contracts.ts'), /interface CalibrationInspection/);

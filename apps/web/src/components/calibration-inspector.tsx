@@ -63,7 +63,7 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
   const [robots, setRobots] = useState<RobotRecord[]>([]);
   const [robotId, setRobotId] = useState('');
   const [version,setVersion] = useState<CalibrationVersion | 'legacy'>('legacy');
-  const [inspection, setInspection] = useState<Preview | null>(null);
+  const [loaded, setInspection] = useState<Preview | null>(null);
   const revision = useRef(0);
   const readySelected = version === 'legacy' ? ready : versions.includes(version);
   const endpoint = version === 'legacy' ? '/calibration' : '/calibration/versioned/'+version;
@@ -81,9 +81,9 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
     } catch { setMessage('Impossibile caricare le istanze robot dalla Console.'); }
   }, []);
 
-  useEffect(() => { void refreshRobots(); }, [refreshRobots]);
+  useEffect(() => { void refreshRobots(); return ()=>{revision.current+=1;}; }, [refreshRobots]);
   useEffect(() => {
-    if (!robotId) { setInspection(null); return; }
+    if (!robotId) { setInspection(null); setLoadingLast(false); return; }
     let active = true;
     const request=++revision.current;
     setInspection(null); setLoadingLast(true); setMessage(null);
@@ -92,19 +92,20 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
         if (!active || request!==revision.current) return;
         if (value && validEnvelope(value,version) && value.robot_id === robotId) setInspection(value);
         else if (value) setMessage('Report storico non compatibile con la policy passiva attuale; rieseguire l’ispezione. Nessun dato salvato viene cancellato.');
-      }).catch(() => { if (active) setMessage('Report precedente non disponibile.'); })
-      .finally(() => { if (active) setLoadingLast(false); });
+      }).catch(() => { if (active && request===revision.current) setMessage('Report precedente non disponibile.'); })
+      .finally(() => { if (active && request===revision.current) setLoadingLast(false); });
     return () => { active = false; };
   }, [robotId,version,endpoint]);
 
   const selectedRobot = robots.find(r => r.id === robotId) ?? null;
+  const inspection = loaded && loaded.robot_id===robotId && loaded.source_model_id===selectedRobot?.rgd_model_id && validEnvelope(loaded,version) ? loaded : null;
   const inspectedReport = inspection?.inspection.report;
   const filteredParameters = useMemo(() => inspectedReport?.parameters.filter(p => filter === 'all' || p.component_kind === filter) ?? [], [inspectedReport, filter]);
 
   const run = async () => {
     if (!readySelected || !robotId || running || loadingLast) return;
     const request=++revision.current;
-    setRunning(true); setMessage(null);
+    setRunning(true); setMessage(null); setInspection(null);
     try {
       const payload = await apiWrite<Preview>(`/robots/${encodeURIComponent(robotId)}${endpoint}/inspect`, version==='legacy'?{}:{module_id:'org.openrgd.calibration',module_version:version});
       if(request!==revision.current)return;
@@ -136,7 +137,7 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
         <div className="flex flex-wrap items-end gap-4">
           <label className="min-w-[245px] flex-1 text-xs font-medium text-slate-300" htmlFor="calibration-robot">
             Istanza robot collegata a un modello RGD
-            <select id="calibration-robot" value={robotId} onChange={e => setRobotId(e.target.value)} className="mt-2 block w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white" disabled={running || !robots.length}>
+            <select id="calibration-robot" value={robotId} onChange={e => {revision.current+=1;setInspection(null);setLoadingLast(true);setRobotId(e.target.value);}} className="mt-2 block w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white" disabled={running || !robots.length}>
               {robots.length ? robots.map(robot => <option key={robot.id} value={robot.id}>{robot.name} · {robot.id}</option>) : <option value="">Nessun modello importato</option>}
             </select>
           </label>

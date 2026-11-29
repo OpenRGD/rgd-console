@@ -59,8 +59,23 @@ export function parseDirectorTimeline(input:unknown,robotId:string):DirectorFram
   }
   return frames;
 }
+export class TimelineImportHint extends Error {}
 export function readDirectorTimeline(raw:string,robotId:string):DirectorFrame[]{
-  return parseDirectorTimeline(parseVisualJson(raw,MAX_DIRECTOR_FILE),robotId);
+  const value=parseVisualJson(raw,MAX_DIRECTOR_FILE);
+  if(Array.isArray(value)&&value.length>0&&exactFrame(value[0])&&
+     validPreviewRobot(value[0].robot_id)&&value[0].robot_id!==robotId){
+    // Validate the complete other-scope trace before offering a safe hint.
+    parseDirectorTimeline(value,value[0].robot_id);
+    throw new TimelineImportHint('Il file è per il profilo '+value[0].robot_id+
+      ', ma hai aperto '+robotId+'. Torna in alto, cambia Ambito anteprima e premi Apri profilo.');
+  }
+  if(Array.isArray(value)&&value.length>0&&value[0]&&typeof value[0]==='object'&&
+     value[0].schema_version==='openrgd.visual.expression-director-step.v0.1-candidate')
+    throw new TimelineImportHint('Hai selezionato un file input: elaboralo prima con il Director Python e carica il file result.');
+  if(value&&typeof value==='object'&&!Array.isArray(value)&&
+     (value as Record<string,unknown>).schema_version==='console.visual.sequence-draft.v0.1-candidate')
+    throw new TimelineImportHint('Hai selezionato una bozza: usa Apri bozza nel Laboratorio delle espressioni.');
+  return parseDirectorTimeline(value,robotId);
 }
 
 /** Presentation timing only. Never invent or recompute a Director decision.

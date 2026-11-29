@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Clock, Download, LockKeyhole, Pause, Play, RotateCcw, Upload } from 'lucide-react';
 import { CompositionFrameView } from './eye-composition-preview';
-import { MAX_DIRECTOR_FILE, MAX_PLAYBACK_GAP_MS, playbackDelay, readDirectorTimeline } from '@/lib/visual-director-timeline';
+import { MAX_DIRECTOR_FILE, MAX_PLAYBACK_GAP_MS, playbackDelay, readDirectorTimeline, TimelineImportHint } from '@/lib/visual-director-timeline';
 import type { DirectorFrame, PlaybackSpeed } from '@/lib/visual-director-timeline';
+import { LESSONS, type LessonId } from '@/lib/visual-sequence-author';
+import { loadLessonDemo, DEMO_SCOPE } from '@/lib/visual-sequence-demo';
 import './visual-director-timeline.css';
 
 const DECISION_LABELS:Record<DirectorFrame['gesture_decision'],string>={
@@ -29,6 +31,7 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
   const [filename,setFilename]=useState('');
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
+  const [demoLabel,setDemoLabel]=useState<string|null>(null);
   const frame=frames[index];
   useEffect(()=>()=>{revision.current+=1;},[]);
   useEffect(()=>{
@@ -43,25 +46,33 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
 
   function clear(){
     revision.current+=1;setPlaying(false);setFrames([]);setIndex(0);
-    setFilename('');setError('');setLoading(false);
+    setFilename('');setError('');setLoading(false);setDemoLabel(null);
   }
   async function importTimeline(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];
     event.target.value='';
     if(!file)return;
     const token=++revision.current;
-    setPlaying(false);setLoading(true);setFrames([]);setIndex(0);setError('');setFilename('');
+    setPlaying(false);setLoading(true);setFrames([]);setIndex(0);setError('');setFilename('');setDemoLabel(null);
     try{
       if(file.size<1||file.size>MAX_DIRECTOR_FILE)throw new Error('size');
       const raw=await file.text();
       if(token!==revision.current)return;
       const result=readDirectorTimeline(raw,robotId);
       setFrames(result);setFilename(file.name.slice(0,100));
-    }catch{
-      if(token===revision.current)setError('Timeline rifiutata: dimensione, formato, sessione o ambito non valido.');
+    }catch(e){
+      if(token===revision.current)setError(e instanceof TimelineImportHint?e.message:'Timeline rifiutata: scegli il risultato JSON completo del Director. Formato o sessione non validi.');
     }finally{
       if(token===revision.current)setLoading(false);
     }
+  }
+  function playDemo(id:LessonId){
+    clear();
+    try{
+      const result=loadLessonDemo(id);
+      setFrames(result);setIndex(0);setDemoLabel(LESSONS.find(l=>l.id===id)?.title??id);
+      setPlaying(result.length>1);
+    }catch{setError('Esempio didattico non disponibile. Puoi importare un risultato JSON del Director.');}
   }
   function select(i:number){setPlaying(false);setIndex(i);}
   function toggle(){
@@ -74,7 +85,7 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
     if(!frame)return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(frame.composition,null,2)+'\n'],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;
-    link.download='expression-director-frame-'+frame.sequence+'.preview.json';
+    link.download='expression-director-frame-'+frame.robot_id+'-'+frame.sequence+'.preview.json';
     link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   const gapCapped=frames.some((f,i)=>i>0&&(f.now_monotonic_ms-frames[i-1].now_monotonic_ms)/speed>MAX_PLAYBACK_GAP_MS);
@@ -87,6 +98,11 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
       <span className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-semibold text-amber-200"><LockKeyhole size={14}/> OFFLINE · NO HARDWARE</span>
     </header>
     <div className="space-y-3 border-b border-line bg-[#0b1824] p-5">
+      <div className="rounded-xl border border-mint/30 bg-mint/5 p-4">
+        <p className="text-sm font-semibold text-mint">Prova subito · senza terminale</p>
+        <p className="mt-1 text-xs leading-5 text-muted">Tre esempi originali già elaborati dal Director Python. Sono nel profilo didattico <code>{DEMO_SCOPE}</code>: non modificano il profilo aperto. Le tue sequenze personalizzate si elaborano separatamente.</p>
+        <div className="mt-3 flex flex-wrap gap-2">{LESSONS.map(l=><button key={l.id} type="button" onClick={()=>playDemo(l.id)} className="inline-flex items-center gap-2 rounded-lg border border-mint/40 px-3 py-2 text-xs font-semibold text-mint"><Play size={14}/>{l.title}</button>)}</div>
+      </div>
       <p className="text-xs leading-6 text-muted">Importa l'array JSON completo prodotto da <code>python3 scripts/expression_director_preview.py</code>.
         Ambito sintetico selezionato: <code className="text-slate-200">{robotId}</code>. Max 128 frame / 2 MiB.</p>
       <div className="flex flex-wrap items-center gap-3">
@@ -99,6 +115,11 @@ export function VisualDirectorTimeline({robotId}:{robotId:string}){
       {error&&<p role="alert" className="rounded-md border border-rose-400/30 bg-rose-400/10 p-3 text-xs text-rose-200">{error}</p>}
     </div>
     {frame?<div className="space-y-5 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs text-muted">
+        <span>Traccia: <strong className="text-slate-200">{demoLabel?'Demo · '+demoLabel:'Risultato importato'}</strong></span>
+        <span>· Ambito della traccia: <code className="text-mint">{frame.robot_id}</code></span>
+        {demoLabel&&<span className="text-amber-200">Demo separata · il profilo {robotId} non è cambiato</span>}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={toggle} disabled={frames.length<2} className="inline-flex items-center gap-2 rounded-lg bg-mint px-4 py-2 text-xs font-semibold text-[#07141b] disabled:opacity-40">
           {playing?<Pause size={15}/>:<Play size={15}/>} {playing?'Pausa':index===frames.length-1?'Ripeti':'Riproduci'}

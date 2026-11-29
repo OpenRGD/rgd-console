@@ -15,6 +15,8 @@ import { EyeCompositionPreview } from './eye-composition-preview';
 import { VisualDirectorTimeline } from './visual-director-timeline';
 import { VisualSequenceAuthor } from './visual-sequence-author';
 import type { SimulationRun } from '@/lib/visual-simulation-client';
+import type { GalleryAction } from '@/lib/visual-learning';
+import { VisualExpressionGallery } from './visual-expression-gallery';
 import { createEmptyDraft,validCompleteDraft,validKey,type StudioProfile,type Zone,type LightEffect,type LightTarget,type EyeTarget,type Target } from '@/lib/visual-studio-profile';
 import { validPreviewRobot,parseVisualJson } from '@/lib/visual-json';
 import { VisualStatusPreview } from './visual-status-preview';
@@ -36,7 +38,7 @@ const WORKSPACE_TABS=[
   {id:'catalog',label:'Catalogo',description:'Consulta snapshot e revisioni delle espressioni.'},
   {id:'diagnostics',label:'Diagnostica',description:'Ispeziona composizioni e report senza comandi hardware.'},
 ] as const;
-const LAB_TABS=[{id:'edit',label:'1 · Costruisci'},{id:'result',label:'2 · Riproduci'}] as const;
+const LAB_TABS=[{id:'edit',label:'1 · Costruisci'},{id:'result',label:'2 · Riproduci'},{id:'explore',label:'3 · Esplora'}] as const;
 const DIAGNOSTIC_TABS=[{id:'composition',label:'Composizione'},{id:'status',label:'Report dispositivi'}] as const;
 type WorkspaceTab=typeof WORKSPACE_TABS[number]['id'];
 type LabTab=typeof LAB_TABS[number]['id'];
@@ -94,6 +96,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
   const [simulation,setSimulation]=useState<SimulationRun|null>(null);
   const [tab,setTab]=useState<WorkspaceTab>('lab');
   const [labTab,setLabTab]=useState<LabTab>('edit');
+  const [galleryAction,setGalleryAction]=useState<GalleryAction|null>(null);
   const [diagnosticTab,setDiagnosticTab]=useState<DiagnosticTab>('composition');
   function focusTab(prefix:string,id:string){
     window.requestAnimationFrame(()=>{
@@ -108,6 +111,10 @@ function StudioWorkspace({robotId}:{robotId:string}) {
   function selectDiagnosticTab(next:DiagnosticTab){setDiagnosticTab(next);focusTab('diagnostic',next);}
   function showLabResult(){selectLabTab('result');}
   function showLabEditor(){selectLabTab('edit');}
+  function useGalleryAction(action:GalleryAction){
+    if(action.kind==='lesson'&&!window.confirm('Aprire una missione e sostituire la bozza corrente? Esporta prima il lavoro che vuoi conservare.'))return;
+    setGalleryAction(action);showLabEditor();
+  }
   // A draft change or new simulation request invalidates every previous trace,
   // including an imported result or fixed demo. Remount cancels player timers
   // and outstanding file reads even when simulation was already null.
@@ -326,11 +333,15 @@ function StudioWorkspace({robotId}:{robotId:string}) {
           <StudioTabs prefix="lab" label="Fasi del laboratorio" items={LAB_TABS} value={labTab} onChange={selectLabTab}/>
         </div>
         <StudioPanel prefix="lab" id="edit" active={labTab==='edit'}>
-          <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}/>
+          <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}
+            visible={tab==='lab'&&labTab==='edit'} galleryAction={galleryAction}/>
         </StudioPanel>
         <StudioPanel prefix="lab" id="result" active={labTab==='result'}>
           <VisualDirectorTimeline key={profile.robot_id+':'+traceRevision} robotId={profile.robot_id}
             simulation={simulation} visible={tab==='lab'&&labTab==='result'} onEditSequence={showLabEditor}/>
+        </StudioPanel>
+        <StudioPanel prefix="lab" id="explore" active={labTab==='explore'}>
+          <VisualExpressionGallery onAction={useGalleryAction}/>
         </StudioPanel>
       </StudioPanel>
 

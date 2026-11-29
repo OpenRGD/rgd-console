@@ -91,3 +91,7 @@
   .ve-workspace-tab { padding: 8px 10px; font-size: 11px; }
   .ve-sequence-list { max-height: 240px; }
 }
+
+.ve-gallery-thumb .ve-expressive-pair { padding: 4px; gap: 4px; border-radius: 8px; }
+.ve-gallery-thumb .ve-expressive-screen { border-width: 2px; border-radius: 6px; }
+.ve-gallery-thumb .ve-expressive-screen-tag { display: none; }

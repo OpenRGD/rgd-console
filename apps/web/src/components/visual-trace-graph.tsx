@@ -19,7 +19,7 @@ export function VisualTraceGraph({frames,index,onSelect}:{frames:DirectorFrame[]
   </div>
   <div className="mt-4 overflow-x-auto pb-2">
    <div className="min-w-[510px]">
-    <div className="mb-1 flex justify-between font-mono text-[10px] text-muted"><span>0 s</span><span>{seconds(duration)}</span></div>
+    <div className="mb-1 ml-[82px] flex justify-between font-mono text-[10px] text-muted"><span>0 s</span><span>{seconds(duration)}</span></div>
     <div className="grid grid-cols-[74px_minmax(0,1fr)] items-center gap-x-2 gap-y-2">
      <span className="text-[11px] font-semibold text-slate-300">Stato</span>
      <div className="ve-trace-track" aria-label="Intervalli tra campioni dello stato funzionale">

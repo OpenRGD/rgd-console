@@ -1,38 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, FileSearch, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import { apiGet, apiWrite } from '@/lib/api';
-import type { CalibrationInspection, VersionedCalibrationInspection, CalibrationVersion, CalibrationParameter, RobotRecord } from '@/lib/contracts';
-import { EmptyState, Panel, Pill } from './ui';
-
-export const CAL_PINS = {'0.2.0':'81700401e2fa6d370a86b6c1f5a48802bc5f1fc7','0.2.1':'292d42aab5e04392b736693233811734bffb603e'} as const;
-type Preview = CalibrationInspection | VersionedCalibrationInspection;
-const validEnvelope = (value: unknown, version: CalibrationVersion | 'legacy'): value is Preview => {
-  if (!value || typeof value !== 'object') return false;
-  const result = value as Partial<Preview>;
-  const inspected = result.inspection;
-  const report = inspected?.report;
-  const identity = version === 'legacy' ? result.schema_version === 'console.calibration-inspection.v0.4b' && inspected?.inspection_contract === 'console.passive-calibration.v0.4b' && inspected.module_version === '0.2.0' : result.schema_version === 'console.calibration-inspection.versioned.v0.1-candidate' && inspected?.inspection_contract === 'console.passive-calibration.versioned.v0.1-candidate' && inspected.module_version === version && inspected.source_commit === CAL_PINS[version];
-  return identity && inspected?.module_id === 'org.openrgd.calibration' && typeof inspected.binary_sha256 === 'string' && /^sha256:[a-f0-9]{64}$(?![\s\S])/.test(inspected.binary_sha256)
-    && result.actuation_enabled === false
-    && result.physical_calibration_certified === false
-    && result.source_integrity === 'canonical_not_verified'
-    && inspected?.actuation_enabled === false
-    && inspected?.physical_calibration_certified === false
-    && !!report && report.report_version === '0.2.0'
-    && report.profile_id === null && report.profile_state === null
-    && report.profile_binding === 'no_profile' && report.export_preview === null
-    && !!report.coverage && report.coverage.saved_evidence_fields === 0
-    && report.current_robot_position_observed === false
-    && report.physical_drift_evaluated === false
-    && report.claims_physical_calibration_certified === false
-    && Array.isArray(report.parameters) && report.parameters.every(p => !!p && Array.isArray(p.stored_measurements)
-      && p.stored_measurements.length === 0 && (p.coverage === 'absent' || p.coverage === 'declared_only'))
-    && Array.isArray(report.findings) && Array.isArray(report.source_digests)
-    && report.source_digests.length > 0;
-};
+import type { CalibrationParameter } from '@/lib/contracts';
+import { useModuleCatalog } from '@/hooks/use-module-catalog';
+import { calibrationAvailability, calibrationEndpoint, calibrationRequest, matchesCalibrationScope, type CalibrationAvailability, type CalibrationBinding, type CalibrationSelection, type Preview, type ReadyCalibrationBinding } from '@/lib/native-calibration-workspace';
+import { EmptyState, Panel, Pill, SectionHeading } from './ui';
 
 function stringifyValue(value: unknown): string {
   if (value === null || value === undefined) return 'Non dichiarato';
@@ -59,60 +34,85 @@ function ParameterRow({ parameter }: { parameter: CalibrationParameter }) {
   </tr>;
 }
 
-export function CalibrationInspector({ ready, versions = [] }: { ready: boolean; versions?: CalibrationVersion[] }) {
-  const [robots, setRobots] = useState<RobotRecord[]>([]);
-  const [robotId, setRobotId] = useState('');
-  const [version,setVersion] = useState<CalibrationVersion | 'legacy'>('legacy');
+const availabilityLabel:Record<CalibrationAvailability,string>={
+ ready:'Software pronto (Registry)',not_installed:'Non installato',source_only:'Solo sorgente',
+ tampered:'Integrità non valida',not_listed:'Versione non presente nel catalogo',incompatible:'Descriptor non compatibile',unknown:'Stato sconosciuto'
+};
+
+export function NativeCalibrationStudio({binding}:{binding:CalibrationBinding}){
+ const {catalog,error,loading,loadCatalog}=useModuleCatalog();
+ const versions={
+  '0.2.0':calibrationAvailability(catalog,'0.2.0'),
+  '0.2.1':calibrationAvailability(catalog,'0.2.1'),
+ };
+ return <section aria-label="Calibration Studio">
+   <SectionHeading overline="STUDIO / METROLOGY" title="Calibration Studio" description="Ispeziona il modello RGD già associato alla selezione globale. I report restano dichiarativi, non misure fisiche." extra={<Pill tone="amber"><ShieldCheck size={13}/> PASSIVE ONLY</Pill>}/>
+   <div className="panel mb-5 space-y-3 p-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+     <div><h2 className="text-sm font-semibold">Software Calibration · stato del Registry</h2><p className="mt-1 text-xs text-muted">Le installazioni rimangono in Modules. La disponibilità software non autorizza alcun movimento.</p></div>
+     <div className="flex flex-wrap gap-2"><Link href="/modules" className="rounded-lg border border-mint/30 px-3 py-2 text-xs text-mint">Gestisci installazioni in Modules</Link><button type="button" disabled={loading} onClick={()=>void loadCatalog()} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs disabled:opacity-40"><RefreshCw size={14}/> Aggiorna disponibilità software</button></div>
+    </div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {(['0.2.0','0.2.1'] as const).map(v=><div key={v} className="rounded-lg border border-line p-3 text-xs" data-testid={'cal-version-'+v} data-availability={versions[v]}><span className="font-mono">CAL {v}</span><div className="mt-2"><Pill tone={versions[v]==='ready'?'mint':versions[v]==='tampered'?'red':'amber'}>{loading?'Verifica in corso':availabilityLabel[versions[v]]}</Pill></div></div>)}
+    </div>
+    {error&&<p role="alert" className="text-xs text-amber">{error} Le ispezioni nuove sono disabilitate; eventuali report storici rimangono consultabili.</p>}
+   </div>
+   {binding.status==='ready'?<CalibrationInspector key={binding.scopeKey} binding={binding} availability={versions}/>:<Panel title="Ispezione non disponibile"><div className="p-5 text-xs leading-6 text-muted" data-testid="calibration-unavailable" data-reason={binding.status}>
+     {({'no-selection':'Seleziona una istanza registrata dal Workspace. Nessun robot sostitutivo viene scelto.','not-physical':'Il percorso CAL attuale richiede una istanza fisica registrata. Non esegue misure fisiche.','no-model':'Nessun modello RGD associato alla selezione. Apri Onboarding per associare un modello già importato.','loading-model':'Attendo il modello RGD del Workspace.','unavailable-model':'Il modello associato non è disponibile o non corrisponde al registro.'})[binding.status]}
+     <Link href="/onboarding" className="ml-2 font-semibold text-mint">Onboarding</Link>
+    </div></Panel>}
+ </section>;
+}
+
+export function CalibrationInspector({binding,availability}:{binding:ReadyCalibrationBinding;availability:Record<'0.2.0'|'0.2.1',CalibrationAvailability>}) {
+  const [version,setVersion] = useState<CalibrationSelection>('legacy');
   const [loaded, setInspection] = useState<Preview | null>(null);
   const revision = useRef(0);
-  const readySelected = version === 'legacy' ? ready : versions.includes(version);
-  const endpoint = version === 'legacy' ? '/calibration' : '/calibration/versioned/'+version;
+  const inFlight=useRef(false);
+  const robotId=binding.robotId;
+  const readySelected=availability[version==='legacy'?'0.2.0':version]==='ready';
+  const endpoint=calibrationEndpoint(robotId,version);
   const [running, setRunning] = useState(false);
-  const [loadingLast, setLoadingLast] = useState(false);
+  const [loadingLast, setLoadingLast] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'joint' | 'sensor'>('all');
+  const [lastRevision,setLastRevision]=useState(0);
 
-  const refreshRobots = useCallback(async () => {
-    try {
-      const list = await apiGet<RobotRecord[]>('/robots');
-      const eligible = list.filter(robot => robot.kind === 'physical' && !!robot.rgd_model_id);
-      setRobots(eligible);
-      setRobotId(previous => eligible.find(robot => robot.id === previous)?.id ?? eligible[0]?.id ?? '');
-    } catch { setMessage('Impossibile caricare le istanze robot dalla Console.'); }
-  }, []);
-
-  useEffect(() => { void refreshRobots(); return ()=>{revision.current+=1;}; }, [refreshRobots]);
+  // Scope-key remount invalidates requests before passive cleanup; POST may still finish server-side.
+  useLayoutEffect(()=>()=>{revision.current+=1;},[]);
   useEffect(() => {
-    if (!robotId) { setInspection(null); setLoadingLast(false); return; }
-    let active = true;
+    const abort=new AbortController();
     const request=++revision.current;
-    setInspection(null); setLoadingLast(true); setMessage(null);
-    void apiGet<Preview | null>(`/robots/${encodeURIComponent(robotId)}${endpoint}/last`)
-      .then(value => {
-        if (!active || request!==revision.current) return;
-        if (value && validEnvelope(value,version) && value.robot_id === robotId) setInspection(value);
-        else if (value) setMessage('Report storico non compatibile con la policy passiva attuale; rieseguire l’ispezione. Nessun dato salvato viene cancellato.');
-      }).catch(() => { if (active && request===revision.current) setMessage('Report precedente non disponibile.'); })
-      .finally(() => { if (active && request===revision.current) setLoadingLast(false); });
-    return () => { active = false; };
-  }, [robotId,version,endpoint]);
+    const current=()=>!abort.signal.aborted&&request===revision.current;
+    setInspection(null);setLoadingLast(true);setMessage(null);
+    void apiGet<unknown>(endpoint+'/last',abort.signal)
+      .then(value=>{
+        if(!current())return;
+        if(value===null)return;
+        if(matchesCalibrationScope(value,version,binding))setInspection(value);
+        else setMessage('Report storico non compatibile con robot, archivio o versione selezionata. Nessun dato salvato viene cancellato.');
+      }).catch(()=>{if(current())setMessage('Report precedente non disponibile.');})
+      .finally(()=>{if(current())setLoadingLast(false);});
+    return()=>{abort.abort();revision.current+=1;};
+  },[endpoint,version,binding,lastRevision]);
 
-  const selectedRobot = robots.find(r => r.id === robotId) ?? null;
-  const inspection = loaded && loaded.robot_id===robotId && loaded.source_model_id===selectedRobot?.rgd_model_id && validEnvelope(loaded,version) ? loaded : null;
-  const inspectedReport = inspection?.inspection.report;
-  const filteredParameters = useMemo(() => inspectedReport?.parameters.filter(p => filter === 'all' || p.component_kind === filter) ?? [], [inspectedReport, filter]);
+  const inspection=matchesCalibrationScope(loaded,version,binding)?loaded:null;
+  const inspectedReport=inspection?.inspection.report;
+  const filteredParameters=useMemo(()=>inspectedReport?.parameters.filter(p=>filter==='all'||p.component_kind===filter)??[],[inspectedReport,filter]);
 
-  const run = async () => {
-    if (!readySelected || !robotId || running || loadingLast) return;
+  const run=async()=>{
+    if(!readySelected||inFlight.current||running||loadingLast)return;
+    inFlight.current=true;
     const request=++revision.current;
-    setRunning(true); setMessage(null); setInspection(null);
-    try {
-      const payload = await apiWrite<Preview>(`/robots/${encodeURIComponent(robotId)}${endpoint}/inspect`, version==='legacy'?{}:{module_id:'org.openrgd.calibration',module_version:version});
+    setRunning(true);setMessage(null);setInspection(null);
+    try{
+      // The existing server route re-resolves the registered archive, hashes and validates it.
+      const payload=await apiWrite<Preview>(endpoint+'/inspect',calibrationRequest(version));
       if(request!==revision.current)return;
-      if (!validEnvelope(payload,version) || payload.robot_id !== robotId) throw new Error('Risposta Calibration con invarianti di sicurezza inattesi');
+      if(!matchesCalibrationScope(payload,version,binding))throw Error('Risposta Calibration non associata a robot, archivio o versione selezionata');
       setInspection(payload);
-    } catch (e) { if(request===revision.current)setMessage(e instanceof Error ? e.message : 'Ispezione non disponibile'); }
-    finally { setRunning(false); }
+    }catch(e){if(request===revision.current)setMessage(e instanceof Error?e.message:'Ispezione non disponibile');}
+    finally{inFlight.current=false;if(request===revision.current)setRunning(false);}
   };
 
   const download = () => {
@@ -125,7 +125,7 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
 
-  return <section id="calibration-passive-inspector" className="mt-7 scroll-mt-28">
+  return <section id="calibration-passive-inspector" data-testid="native-calibration-scope" data-robot-id={robotId} data-model-id={binding.modelId} data-source-sha256={binding.sourceDigest} className="mt-7 scroll-mt-28">
     <Panel title="Calibration · Passive Inspection" subtitle="CAL-0.2 · il report analizza il profilo RGD, non misura il robot fisico">
       <div className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-mint/20 bg-mint/[.04] px-4 py-4">
@@ -135,29 +135,30 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
           <Pill tone="amber">NO PHYSICAL CALIBRATION CLAIMS</Pill>
         </div>
         <div className="flex flex-wrap items-end gap-4">
-          <label className="min-w-[245px] flex-1 text-xs font-medium text-slate-300" htmlFor="calibration-robot">
-            Istanza robot collegata a un modello RGD
-            <select id="calibration-robot" value={robotId} onChange={e => {revision.current+=1;setInspection(null);setLoadingLast(true);setRobotId(e.target.value);}} className="mt-2 block w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white" disabled={running || !robots.length}>
-              {robots.length ? robots.map(robot => <option key={robot.id} value={robot.id}>{robot.name} · {robot.id}</option>) : <option value="">Nessun modello importato</option>}
-            </select>
-          </label>
+          <div className="min-w-0 flex-1 rounded-lg border border-line p-3 text-xs">
+            <p className="text-muted">Istanza e modello dal Workspace</p>
+            <p className="mt-1 font-semibold">{binding.robotName} · {binding.modelName}</p>
+            <p className="mono mt-1 break-all text-[10px] text-muted">{binding.robotId} · {binding.modelId}</p>
+          </div>
           <label className="min-w-[210px] text-xs text-slate-300">Versione esplicita
-            <select aria-label="Versione Calibration" value={version} disabled={running} onChange={e=>{revision.current+=1;setInspection(null);setLoadingLast(true);setVersion(e.target.value as typeof version);}} className="mt-2 block rounded-lg border border-line bg-[#0a141d] p-3 text-sm">
+            <select aria-label="Versione Calibration" value={version} disabled={running} onChange={e=>{const next=e.target.value as CalibrationSelection;if(next===version||inFlight.current)return;revision.current+=1;setInspection(null);setLoadingLast(true);setVersion(next);}} className="mt-2 block rounded-lg border border-line bg-[#0a141d] p-3 text-sm">
               <option value="legacy">0.2.0 · percorso legacy</option>
-              <option value="0.2.0">0.2.0 · versionato {versions.includes('0.2.0')?'':'(non disponibile)'}</option>
-              <option value="0.2.1">0.2.1 · candidato {versions.includes('0.2.1')?'':'(non disponibile)'}</option>
+              <option value="0.2.0">0.2.0 · versionato {availability['0.2.0']==='ready'?'':'(non disponibile)'}</option>
+              <option value="0.2.1">0.2.1 · candidato {availability['0.2.1']==='ready'?'':'(non disponibile)'}</option>
             </select>
           </label>
-          <button type="button" onClick={() => void refreshRobots()} disabled={running} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-3 text-xs text-slate-200 hover:border-mint/40"><RefreshCw size={15} /> Ricarica istanze</button>
-          <button type="button" onClick={() => void run()} disabled={!readySelected || !robotId || running || loadingLast} className="inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#071c19] disabled:cursor-not-allowed disabled:opacity-30"><FileSearch size={16} /> {running ? 'Analisi in corso…' : 'Ispeziona profilo RGD'}</button>
+          <button type="button" onClick={()=>{if(!inFlight.current){revision.current+=1;setLoadingLast(true);setLastRevision(n=>n+1);}}} disabled={running||loadingLast} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-3 text-xs text-slate-200 hover:border-mint/40"><RefreshCw size={15} /> Ricarica ultimo report</button>
+          <button type="button" onClick={() => void run()} disabled={!readySelected || running || loadingLast} className="inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#071c19] disabled:cursor-not-allowed disabled:opacity-30"><FileSearch size={16} /> {running ? 'Analisi in corso…' : 'Ispeziona profilo RGD'}</button>
         </div>
-        {!robots.length && <div className="rounded-xl border border-amber/20 bg-amber/5 p-4 text-xs leading-6 text-amber">Nessuna istanza fisica collegata a un modello. Prima carica un bundle RGD e registra un'istanza in <Link className="underline" href="/onboarding">Onboarding</Link>. Non è necessario accendere il robot.</div>}
+        {!readySelected&&<p className="rounded-lg border border-amber/25 p-3 text-xs text-amber">Nuova ispezione non disponibile per la versione scelta. Nessun fallback automatico.</p>}
+        {running&&<p className="text-xs text-muted">Ispezione passiva esplicitamente richiesta. Cambiare robot o pagina non annulla necessariamente l'operazione già inviata: la risposta non verrà mostrata in un altro contesto.</p>}
         {message && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/5 p-4 text-xs text-rose-200">{message}</p>}
         {loadingLast && <p className="text-xs text-muted">Ricerca ultimo report salvato…</p>}
-        {inspectedReport && inspection && <>
+        {!loadingLast&&!running&&!inspection&&!message&&<p role="status" className="text-xs text-muted">Nessun report salvato per questa istanza, archivio e versione.</p>}
+        {inspectedReport && inspection && <div data-testid="calibration-report" data-robot-id={inspection.robot_id} data-model-id={inspection.source_model_id} data-source-sha256={inspection.source_profile_sha256} data-version={version} className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <div><h3 className="text-sm font-semibold text-slate-100">Report passivo — {inspectedReport.model_id}</h3>
-              <p className="mt-1 text-[11px] text-muted">Istanza {selectedRobot?.name} · {new Date(inspection.generated_at).toLocaleString('it-IT')}</p></div>
+              <p className="mt-1 text-[11px] text-muted">Istanza {binding.robotName} · {new Date(inspection.generated_at).toLocaleString('it-IT')}</p></div>
             <button type="button" onClick={download} className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-xs text-slate-100 hover:border-mint/40"><Download size={15} /> Esporta JSON</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -181,7 +182,7 @@ export function CalibrationInspector({ ready, versions = [] }: { ready: boolean;
           </div>
           <div><h3 className="mb-3 text-sm font-semibold">Findings ({inspectedReport.findings.length})</h3>
             {inspectedReport.findings.length ? <div className="space-y-2">{inspectedReport.findings.map((finding, index) => <div key={`${finding.code}-${index}`} className="rounded-lg border border-line bg-[#0c1621] p-4 text-xs"><div className="flex flex-wrap items-center gap-2"><Pill tone={finding.severity === 'warning' ? 'amber' : 'neutral'}>{finding.severity}</Pill><code className="text-slate-100">{finding.code}</code></div><p className="mt-2 leading-5 text-slate-300">{finding.detail}</p><p className="mono mt-1 break-all text-[10px] text-muted">{finding.reference}</p></div>)}</div> : <div className="rounded-xl border border-line p-4 text-xs text-muted">Nessun finding prodotto dai dati dichiarati. Questo non dimostra una calibrazione fisica valida.</div>}</div>
-        </>}
+        </div>}
       </div>
     </Panel>
   </section>;

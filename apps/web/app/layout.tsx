@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="it"><body className="bg-canvas text-slate-100 antialiased">{process.env.NEXT_PUBLIC_RGD_VISUAL_LAB === '1' ? children : <ConsoleWorkspaceProvider>{children}</ConsoleWorkspaceProvider>}</body></html>;
+  return <html lang="it"><body className="bg-canvas text-slate-100 antialiased"><ConsoleWorkspaceProvider disabled={process.env.NEXT_PUBLIC_RGD_VISUAL_LAB === '1'}>{children}</ConsoleWorkspaceProvider></body></html>;
 }

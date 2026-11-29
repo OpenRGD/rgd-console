@@ -46,7 +46,9 @@ test('one root provider, one read-only subscription, shared model consumers; iso
  assert.match(hook,/useContext\(WorkspaceContext\)/);
  assert.match(hook,/controller\.signal|abort\.signal/);
  assert.match(hook,/frame\.robot_id!==selectedId\|\|!matchesRobot\(frame\.data,robot\)/);
- assert.match(layout,/NEXT_PUBLIC_RGD_VISUAL_LAB === '1' \? children : <ConsoleWorkspaceProvider>/);
+ assert.match(layout,/<ConsoleWorkspaceProvider disabled=\{process.env.NEXT_PUBLIC_RGD_VISUAL_LAB === '1'\}>/);
+ assert.match(hook,/const enabled=!disabled&&\(/);
+ assert.match(hook,/if\(!enabled\)return;/);
  for(const p of ['sections.tsx','robot-live.tsx','onboarding.tsx']){
   const s=read('apps/web/src/components/'+p);
   assert.doesNotMatch(s,/apiGet<ImportedModel>\(/);

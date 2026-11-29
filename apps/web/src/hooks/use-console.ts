@@ -150,7 +150,7 @@ function useWorkspaceState(enabled:boolean) {
      if(frame.type==='telemetry'&&isTelemetrySnapshot(frame.data)){
       sawSnapshot=true;const value=frame.data;
       patch(old=>({...old,snapshot:value,history:[...old.history,value].slice(-60)}));
-     }else if(frame.type==='imu'&&isImuObservation(frame.data)){
+     }else if(frame.type === 'imu' && isImuObservation(frame.data)){
       sawImu=true;const value=frame.data;patch(old=>({...old,imu:value}));
      }else if(frame.type==='event'&&isConsoleEvent(frame.data)){
       const value=frame.data;patch(old=>({...old,events:mergeWorkspaceEvents([value],old.events)}));
@@ -183,9 +183,10 @@ function RouteSelection({apply}:{apply:(query:string)=>void}){
  useLayoutEffect(()=>{apply(window.location.search);},[pathname,query,apply]);
  return null;
 }
-export function ConsoleWorkspaceProvider({children}:{children:ReactNode}){
+export function ConsoleWorkspaceProvider({children,disabled=false}:{children:ReactNode;disabled?:boolean}){
  const path=usePathname();
- const enabled=SECTIONS.some(s=>path==='/'+s.id)||path==='/live'||path==='/live/configure';
+ // The lab still prerenders all Next routes; provide inert context without registry/WS access.
+ const enabled=!disabled&&(SECTIONS.some(s=>path==='/'+s.id)||path==='/live'||path==='/live/configure');
  const value=useWorkspaceState(enabled);
  // Suspense is only around the query observer, not the server-rendered page.
  return createElement(WorkspaceContext.Provider,{value},

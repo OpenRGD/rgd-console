@@ -66,9 +66,13 @@ jobs:
         working-directory: apps/web
 
   docker-smoke:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 supports Ubuntu 24.04, not the rolling 26.04 runner.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Stage synthetic registry (CI only)
         run: |
           mkdir -p config

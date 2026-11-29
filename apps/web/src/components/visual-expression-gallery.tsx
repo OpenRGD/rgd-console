@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import type {CSSProperties} from 'react';
 import {BookOpen,Eye,Plus,Search} from 'lucide-react';
 import pack from '@/fixtures/visual-core-eye-pack.v01.json';
 import {parseGalleryPack,GALLERY_OWNER,LEARNING_GUIDES,type GalleryEntry,type GalleryAction} from '@/lib/visual-learning';
@@ -14,7 +15,7 @@ function GalleryEyes({entry,thumbnail=false}:{entry:GalleryEntry;thumbnail?:bool
  const expr=entry.expression;
  return entry.scene==='off'?<div className={'grid place-items-center rounded-lg border border-line bg-black text-[10px] text-muted '+(thumbnail?'h-[72px]':'min-h-[160px]')}>Pixel neri</div>:
   <div className={'ve-director-snapshot '+(thumbnail?'ve-gallery-thumb':'')}>
-   <div className="ve-expressive-pair" style={{'--ve-ring-accent':expr.palette.accent} as React.CSSProperties}>
+   <div className="ve-expressive-pair" style={{'--ve-ring-accent':expr.palette.accent} as CSSProperties}>
     <EyeScreen side="left" eye={expr.eyes.left} expression={expr} blink={false}/>
     <EyeScreen side="right" eye={expr.eyes.right} expression={expr} blink={false}/>
    </div>

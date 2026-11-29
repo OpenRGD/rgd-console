@@ -159,7 +159,7 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visibl
    if(pending.current===controller){pending.current=null;setRunning(false);}
   }
  }
- function cancelSimulation(){revision.current+=1;invalidateRun();setMessage('Simulazione annullata. La bozza è conservata.');setError('');}
+ function cancelSimulation(){revision.current+=1;setAutoPreview(false);invalidateRun();setMessage('Simulazione annullata. La bozza è conservata; l’anteprima automatica è sospesa.');setError('');}
  async function copyCommand(){
   try{await navigator.clipboard.writeText(COMMAND);setMessage('Comando copiato. Eseguilo nella repository Visual Feedback, con il file input nella stessa cartella.');}
   catch{setMessage('Copia manualmente il comando qui sotto.');}

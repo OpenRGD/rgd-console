@@ -21,7 +21,7 @@ network=rgd-visual-simulation-lab-net
 if sudo docker network inspect "$network" >/dev/null 2>&1; then
   echo "Lab network already exists. Remove it explicitly before rebuilding." >&2; exit 1
 fi
-sudo docker network create --internal "$network" >/dev/null
+sudo docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$network" >/dev/null
 if ! sudo docker run -d --network "$network" --name "$name" --cpus=2 --memory=2g --pids-limit=128 --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:3111:3000 "$image"; then
   sudo docker network rm "$network" >/dev/null 2>&1 || true
   exit 1

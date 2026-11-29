@@ -91,6 +91,7 @@ jobs:
           docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab exec -T api sh -ec 'test "$(id -u)" = 10001; stat -c "%u:%g %a" /app/data; test -w /app/data'
           python3 scripts/rc_lab_smoke.py --seed-synthetic
           python3 scripts/doctor.py
+          python3 scripts/check_visual_normal_boundary.py
       - name: Report and stop RC lab only
         if: always()
         run: |

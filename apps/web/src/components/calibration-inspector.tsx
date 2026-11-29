@@ -96,7 +96,7 @@ export function CalibrationInspector({binding,availability}:{binding:ReadyCalibr
     return()=>{abort.abort();revision.current+=1;};
   },[endpoint,version,binding,lastRevision]);
 
-  const inspection=matchesCalibrationScope(loaded,version,binding)?loaded:null;
+  const inspection=useMemo(()=>matchesCalibrationScope(loaded,version,binding)?loaded:null,[loaded,version,binding]);
   const inspectedReport=inspection?.inspection.report;
   const filteredParameters=useMemo(()=>inspectedReport?.parameters.filter(p=>filter==='all'||p.component_kind===filter)??[],[inspectedReport,filter]);
 
@@ -141,7 +141,7 @@ export function CalibrationInspector({binding,availability}:{binding:ReadyCalibr
             <p className="mono mt-1 break-all text-[10px] text-muted">{binding.robotId} · {binding.modelId}</p>
           </div>
           <label className="min-w-[210px] text-xs text-slate-300">Versione esplicita
-            <select aria-label="Versione Calibration" value={version} disabled={running} onChange={e=>{const next=e.target.value as CalibrationSelection;if(next===version||inFlight.current)return;revision.current+=1;setInspection(null);setLoadingLast(true);setVersion(next);}} className="mt-2 block rounded-lg border border-line bg-[#0a141d] p-3 text-sm">
+            <select aria-label="Versione Calibration" value={version} disabled={running} onChange={e=>{const next=e.target.value;if((next!=='legacy'&&next!=='0.2.0'&&next!=='0.2.1')||next===version||inFlight.current)return;revision.current+=1;setInspection(null);setLoadingLast(true);setVersion(next);}} className="mt-2 block rounded-lg border border-line bg-[#0a141d] p-3 text-sm">
               <option value="legacy">0.2.0 · percorso legacy</option>
               <option value="0.2.0">0.2.0 · versionato {availability['0.2.0']==='ready'?'':'(non disponibile)'}</option>
               <option value="0.2.1">0.2.1 · candidato {availability['0.2.1']==='ready'?'':'(non disponibile)'}</option>

@@ -143,12 +143,42 @@ try{
  await page.locator('#robot-selector').selectOption(b.id);await scope(b);calRelease();
  await page.getByRole('status').filter({hasText:'Nessun report salvato'}).waitFor();
  assert.equal(await report.count(),0);await page.unroute(lastA);
+ assert.equal(inspections.length,0,'navigation, version selection and historical reads never execute CAL');
+ // Browser-only synthetic ready/status and response fixture. The actual RC registry/cache remain unchanged.
+ const actualCatalog=await (await api.get(base+'/api/v1/modules/catalog')).json();
+ const oldEntry=actualCatalog.catalog.find(e=>e.descriptor.id==='org.openrgd.calibration'&&e.descriptor.version==='0.2.0');
+ assert.ok(oldEntry);
+ const fixtureCatalog={...actualCatalog,catalog:[{...oldEntry,installation:{state:'ready',binary_sha256:fixtureReport.inspection.binary_sha256}}]};
+ const catalogPath='**/api/v1/modules/catalog';
+ await page.route(catalogPath,route=>route.fulfill({json:fixtureCatalog}));
+ await page.getByRole('button',{name:'Aggiorna disponibilità software',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[data-testid="cal-version-0.2.0"]')?.getAttribute('data-availability')==='ready');
+ await page.locator('#robot-selector').selectOption(a.id);await scope(a);
+ await calVersion.selectOption('0.2.0');await page.getByRole('status').filter({hasText:'Nessun report salvato'}).waitFor();
+ const vReport={...fixtureReport,schema_version:'console.calibration-inspection.versioned.v0.1-candidate',inspection:{...fixtureReport.inspection,inspection_contract:'console.passive-calibration.versioned.v0.1-candidate',source_commit:oldEntry.descriptor.source.commit_sha}};
+ const inspectPattern=/\/api\/v1\/robots\/[^/]+\/calibration(?:\/versioned\/[^/]+)?\/inspect$/;
+ const fixturePosts=[];let holdPost=false,postRelease,postStarted;
+ const postHeld=new Promise(r=>{postRelease=r;}),postStartedPromise=new Promise(r=>{postStarted=r;});
+ await page.route(inspectPattern,async route=>{
+  const request=route.request();fixturePosts.push({url:new URL(request.url()).pathname,body:request.postDataJSON()});
+  if(holdPost){postStarted();await postHeld;}
+  await route.fulfill({json:vReport}).catch(()=>{});
+ });
+ await run.click();await report.waitFor();
+ assert.equal(await report.getAttribute('data-version'),'0.2.0');
+ assert.deepEqual(fixturePosts[0],{url:'/api/v1/robots/'+a.id+'/calibration/versioned/0.2.0/inspect',body:{module_id:'org.openrgd.calibration',module_version:'0.2.0'}});
+ holdPost=true;await run.click();await postStartedPromise;
+ await page.locator('#robot-selector').selectOption(b.id);await scope(b);
+ postRelease();await page.getByRole('status').filter({hasText:'Nessun report salvato'}).waitFor();
+ assert.equal(await report.count(),0,'late explicit inspection may not become another instance report');
+ assert.equal(fixturePosts.length,2);assert.deepEqual(fixturePosts[1],fixturePosts[0]);assert.equal(inspections.length,2);
+ await page.unroute(inspectPattern);await page.unroute(catalogPath);
  await page.locator('#robot-selector').selectOption(noModel.id);await scope(noModel,'none');
  await page.getByTestId('calibration-unavailable').waitFor();assert.equal(await cal.count(),0);
  await page.goto(base+'/calibration?robot=missing-fixture');await page.getByRole('alert').filter({hasText:'Robot richiesto non presente'}).waitFor();
- assert.equal(await cal.count(),0);assert.equal(inspections.length,0,'no automatic CAL execution');
+ assert.equal(await cal.count(),0);assert.equal(inspections.length,2,'only the two intercepted explicit synthetic inspections');
  assert.equal(uploads.length,0,'navigation never imports a robot again');
- console.log('PASS native CAL: actual unavailable software, shared model/socket, explicit version, manager separation, synthetic cached-report scope and late-response refusal, missing model and unknown robot, no automatic inspection');
+ console.log('PASS native CAL: actual unavailable software, shared model/socket, explicit version, manager separation, synthetic cached/fresh-report scope, explicit versioned POST and late-response refusal, missing model and unknown robot, no automatic inspection');
  console.log('PASS native Visual: same Workspace model/WS, cancel switch, same-model distinct editor, cross-robot file refusal, model-less and unknown selection');
  console.log('PASS Workspace: shared model + stream, distinct same-model instances, explicit invalid selection, reload/back/forward, missing model, delayed/wrong model, no reimport');
 }finally{await browser.close();}

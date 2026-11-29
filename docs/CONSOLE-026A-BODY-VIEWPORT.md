@@ -1,0 +1,11 @@
+# CONSOLE-026A — Interactive nominal Body viewport
+
+Scope: shared browser-only renderer in Body and Robot Live. Prior accepted software baseline `adad4e70d4202a8e6fc20c51a3fea37650f81a17` (13/13 CI). Generic source-only enhancement; no instance test data, meshes, telemetry mapping, API, calibration or hardware changes.
+
+- OrbitControls from the existing Three.js dependency: orbit, dolly/zoom, pan, mouse and touch. Demand rendering with invalidation on controls change; no auto rotation or continuous damping, dispose listeners on unmount.
+- Perspective fit uses projected horizontal/vertical extents and per-point depth, padded for markers; aspect-aware fit on initial load, explicit preset/reset and viewport resize. Model/robot change resets local view; resize refits the last requested preset. Front +X, side +Y, top +Z (slightly off the singular pole), and isometric are local-axis display conventions, not physical orientation verification.
+- Nominal joint selection via segment/child frame click or accessible dropdown, ignores drag as selection; selection synchronized with Body topology and encoder diagnostics in both pages. Zero-length/coincident joints can be selected via dropdown; unresolved joints show explicit text and no invented geometry.
+- Optional HTML link labels: 48 visible candidates max, prioritized selected child, conservative overlap suppression, no label for unresolved frames. Full joint inventory remains accessible. No texture generation or new dependency.
+- Larger responsive viewport, same nominal model projection and safety semantics. No animation from encoder/IMU, no pose changes, no physical action, no localStorage.
+- CI math tests check all preset bases and aspect-ratio fitting on generic line, plane/box and coincident points; source safety and integration regressions. Actual browser pointer/gesture/render performance and visual acceptance remain operator tests.
+- Ubuntu lab rollout: advance detached RC worktree only with exact-head green CI; build/recreate web service only under project openrgd-console-rc-lab, keep API/Agent/Boot/gateway, named volumes and source import unchanged. Verify before/after container identity and both health checks; no production image, container, volume or config changes. Rollback to prior exact web image/source in lab only. No new service or dependency installation.

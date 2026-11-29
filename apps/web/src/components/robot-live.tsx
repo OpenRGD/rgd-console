@@ -79,6 +79,7 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
   const [bootStatus, setBootStatus] = useState<BootReport['status'] | 'offline'>('offline');
   const [clockHydrated, setClockHydrated] = useState(false);
   const [loadedModel, setLoadedModel] = useState<{robotId:string;model:ImportedModel}|null>(null);
+  const [bodySelection,setBodySelection]=useState<{robotId:string;modelId:string;joint:string|null}|null>(null);
   const { robots, selectedRobot, selectRobot, snapshot, imu, events, status, streamStatus, apiError } = useConsole();
   const now = useNow();
 
@@ -121,6 +122,7 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => {
     const abort = new AbortController();
     setLoadedModel(null);
+    setBodySelection(null);
     if (selectedRobot?.rgd_model_id) {
       const robotId=selectedRobot.id, modelId=selectedRobot.rgd_model_id;
       void apiGet<ImportedModel>(`/robots/${encodeURIComponent(robotId)}/model`, abort.signal)
@@ -131,6 +133,8 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
   }, [selectedRobot?.id, selectedRobot?.rgd_model_id]);
 
   const importedModel = loadedModel && loadedModel.robotId===selectedRobot?.id && loadedModel.model.model_id===selectedRobot?.rgd_model_id ? loadedModel.model : null;
+  const activeBodyJoint=bodySelection&&bodySelection.robotId===selectedRobot?.id&&bodySelection.modelId===importedModel?.model_id?bodySelection.joint:null;
+  const selectBodyJoint=(joint:string|null)=>{if(selectedRobot&&importedModel)setBodySelection({robotId:selectedRobot.id,modelId:importedModel.model_id,joint});};
   const liveWebSocket = streamStatus === 'live' && !apiError;
   const correctSnapshot = !!selectedRobot && snapshot?.robot_id === selectedRobot.id;
   const currentSnapshot = correctSnapshot ? snapshot : null;
@@ -209,8 +213,8 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
       </div>}
 
       {view === 'body' && <div className="live-focus-layout live-body-focus"><Tile heading="CORPO 3D / MODELLO NOMINALE" icon={<BodyIcon size={16}/>}>
-        <BodyViewport model={importedModel}/>
-        <BodyEncoderPanel model={importedModel} snapshot={currentSnapshot} robotId={selectedRobot?.id??null} physicalRobot={physical} connected={liveWebSocket} now={now}/>
+        <BodyViewport model={importedModel} key={(selectedRobot?.id??'none')+':'+(importedModel?.model_id??'empty')} selectedJoint={activeBodyJoint} onSelectJoint={selectBodyJoint}/>
+        <BodyEncoderPanel model={importedModel} snapshot={currentSnapshot} robotId={selectedRobot?.id??null} physicalRobot={physical} connected={liveWebSocket} now={now} selectedJoint={activeBodyJoint}/>
         {physical && <ImuPanel imu={imu?.robot_id===selectedRobot?.id?imu:null} connected={liveWebSocket} now={now}/>}
         <p className="live-note">L’IMU mostra soltanto gli assi sensoriali: nessuna rotazione del corpo senza trasformazione di montaggio verificata. Nessun comando hardware.</p>
       </Tile></div>}

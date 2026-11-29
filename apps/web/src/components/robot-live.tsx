@@ -78,9 +78,8 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
   const [calibrationStatus, setCalibrationStatus] = useState<CatalogStatus>('unknown');
   const [bootStatus, setBootStatus] = useState<BootReport['status'] | 'offline'>('offline');
   const [clockHydrated, setClockHydrated] = useState(false);
-  const [loadedModel, setLoadedModel] = useState<{robotId:string;model:ImportedModel}|null>(null);
-  const [bodySelection,setBodySelection]=useState<{robotId:string;modelId:string;joint:string|null}|null>(null);
-  const { robots, selectedRobot, selectRobot, snapshot, imu, events, status, streamStatus, apiError } = useConsole();
+  const [bodySelection,setBodySelection]=useState<{scope:string;joint:string|null}|null>(null);
+  const { robots, selectedRobot, selectRobot, snapshot, imu, events, status, streamStatus, apiError, selectionError, selectedModel:importedModel, modelStatus, workspaceScope } = useConsole();
   const now = useNow();
 
   useEffect(() => {
@@ -119,22 +118,8 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
     return () => { abort.abort(); window.clearInterval(timer); };
   }, []);
 
-  useEffect(() => {
-    const abort = new AbortController();
-    setLoadedModel(null);
-    setBodySelection(null);
-    if (selectedRobot?.rgd_model_id) {
-      const robotId=selectedRobot.id, modelId=selectedRobot.rgd_model_id;
-      void apiGet<ImportedModel>(`/robots/${encodeURIComponent(robotId)}/model`, abort.signal)
-        .then(data => { if (!abort.signal.aborted && data.model_id===modelId) setLoadedModel({robotId,model:data}); })
-        .catch(() => {});
-    }
-    return () => abort.abort();
-  }, [selectedRobot?.id, selectedRobot?.rgd_model_id]);
-
-  const importedModel = loadedModel && loadedModel.robotId===selectedRobot?.id && loadedModel.model.model_id===selectedRobot?.rgd_model_id ? loadedModel.model : null;
-  const activeBodyJoint=bodySelection&&bodySelection.robotId===selectedRobot?.id&&bodySelection.modelId===importedModel?.model_id?bodySelection.joint:null;
-  const selectBodyJoint=(joint:string|null)=>{if(selectedRobot&&importedModel)setBodySelection({robotId:selectedRobot.id,modelId:importedModel.model_id,joint});};
+  const activeBodyJoint=bodySelection&&bodySelection.scope===workspaceScope&&importedModel?bodySelection.joint:null;
+  const selectBodyJoint=(joint:string|null)=>{if(workspaceScope&&importedModel)setBodySelection({scope:workspaceScope,joint});};
   const liveWebSocket = streamStatus === 'live' && !apiError;
   const correctSnapshot = !!selectedRobot && snapshot?.robot_id === selectedRobot.id;
   const currentSnapshot = correctSnapshot ? snapshot : null;
@@ -165,7 +150,7 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
       <div className="live-context">
         <label htmlFor="live-robot" className="live-hidden-label">Robot visualizzato</label>
         <select id="live-robot" disabled={!robots.length} value={selectedRobot?.id ?? ''} onChange={e => selectRobot(e.target.value)}>
-          {!robots.length ? <option value="">Robot non disponibile</option> : robots.map(r => <option value={r.id} key={r.id}>{r.name}</option>)}
+          {!selectedRobot&&<option value="" disabled>{robots.length?'Seleziona un robot…':'Robot non disponibile'}</option>}{robots.map(r => <option value={r.id} key={r.id}>{r.name}</option>)}
         </select><ChevronDown aria-hidden="true" size={13} />
       </div>
       <div className="live-header-state" role="status">
@@ -181,14 +166,14 @@ export function RobotLive({ embedded = false }: { embedded?: boolean } = {}) {
       </div>}
     </header>
 
-    <div className="live-identity" aria-live="polite">
+    <div className="live-identity" aria-live="polite" data-testid="workspace-context" data-robot-id={selectedRobot?.id??''} data-model-id={importedModel?.model_id??''} data-source-sha256={importedModel?.source_sha256??''} data-model-status={modelStatus}>
       <span className={`live-source-pill ${isSimulator ? 'live-source-sim' : 'live-source-physical'}`}>{sourceLabel}</span>
       <span className="live-short-name">{selectedRobot?.name ?? 'Nessun robot selezionato'}</span>
       <span className="live-identity-spacer" />
       <span className="live-security"><LockKeyhole aria-hidden="true" size={12} /> CONTROLLO MOTORI DISABILITATO</span>
     </div>
 
-    {apiError && <div className="live-alert" role="alert">API non disponibile · dati fisici non osservati</div>}
+    {apiError && <div className="live-alert" role="alert">API non disponibile · dati fisici non osservati</div>}{selectionError&&<div className="live-alert" role="alert">{selectionError}</div>}
     {fullscreenError && <div className="live-alert" role="alert">Fullscreen non consentito dal browser: puoi usare la modalità kiosk di Firefox quando la configureremo.</div>}
     {bootStatus === 'recovery_required' && <div className="live-alert" role="alert">Boot profile: verifica fallita. <Link href="/boot">Apri Recovery</Link>. Nessuna attuazione consentita.</div>}
 

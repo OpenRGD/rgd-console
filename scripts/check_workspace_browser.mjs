@@ -1,0 +1,65 @@
+/** Actual normal RC browser, CI synthetic only. No physical source, no runtime activation. */
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.VISUAL_PLAYWRIGHT_MODULE);
+const base='http://127.0.0.1:8188';
+const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
+try{
+ const context=await browser.newContext({viewport:{width:1360,height:900}});
+ const api=context.request;
+ const registry=await api.get(base+'/api/v1/robots');
+ assert.equal(registry.headers()['x-openrgd-lab'],'console-025a');
+ assert.equal(registry.status(),200);
+ const rows=await registry.json(), imported=rows.filter(r=>r.id.startsWith('instance-')&&r.rgd_model_id);
+ assert.equal(imported.length,2);
+ const [a,b]=imported;assert.notEqual(a.rgd_model_id,b.rgd_model_id);
+ const created=await api.post(base+'/api/v1/instances',{headers:{'X-OpenRGD-Console':'onboarding.v1',Origin:base},data:{model_id:a.rgd_model_id,name:'Same model distinct fixture'}});
+ assert.equal(created.status(),201);const c=await created.json();assert.notEqual(c.id,a.id);
+ const page=await context.newPage();
+ const sockets=[],modelGets=[],uploads=[];
+ page.on('websocket',ws=>{if(ws.url().includes('/api/v1/stream?'))sockets.push(ws.url());});
+ page.on('request',req=>{if(/\/api\/v1\/robots\/[^/]+\/model$/.test(new URL(req.url()).pathname))modelGets.push(req.url());
+  if(req.method()==='POST'&&req.url().includes('/models/import'))uploads.push(req.url());});
+ const badge=()=>page.getByTestId('workspace-context');
+ async function scope(robot,modelStatus='ready'){
+  await page.waitForFunction(({id,model,status})=>{const e=document.querySelector('[data-testid="workspace-context"]');return e?.getAttribute('data-robot-id')===id&&e?.getAttribute('data-model-status')===status&&e?.getAttribute('data-model-id')===model;},{id:robot.id,model:statusModel(robot,modelStatus),status:modelStatus});
+ }
+ function statusModel(robot,status){return status==='ready'?robot.rgd_model_id:'';}
+ await page.goto(base+'/overview?robot='+a.id);await scope(a);
+ const originalDigest=await badge().getAttribute('data-source-sha256');assert.match(originalDigest,/^sha256:[a-f0-9]{64}$/);
+ await page.getByRole('link',{name:'Body',exact:true}).click();await scope(a);
+ await page.getByRole('link',{name:'Apri Robot Live'}).click();await scope(a);
+ assert.equal(await badge().getAttribute('data-source-sha256'),originalDigest);
+ await page.getByRole('link',{name:'Torna alla Console'}).click();await scope(a);
+ assert.equal(modelGets.filter(u=>u.endsWith('/'+a.id+'/model')).length,1,'one model read across routes');
+ assert.equal(sockets.filter(u=>u.endsWith('robot_id='+a.id)).length,1,'one stream across routes');
+ await page.locator('#robot-selector').selectOption(c.id);await scope(c);
+ assert.equal(await badge().getAttribute('data-source-sha256'),originalDigest);
+ await page.locator('#robot-selector').selectOption(b.id);await scope(b);
+ assert.notEqual(await badge().getAttribute('data-source-sha256'),originalDigest);
+ await page.reload();await scope(b);
+ // Explicit unknown ID never falls back to the persisted selection.
+ await page.goto(base+'/overview?robot=missing-fixture');await scope({id:'',rgd_model_id:null},'none');
+ assert.equal(await page.locator('#robot-selector').inputValue(),'');
+ await page.locator('#robot-selector').selectOption(a.id);await scope(a);
+ const noModel=rows.find(r=>!r.rgd_model_id);assert.ok(noModel);
+ await page.locator('#robot-selector').selectOption(noModel.id);await scope(noModel,'none');
+ // Simulate delayed model response and an invalid cross-model response at the browser boundary.
+ let release, started;const startedPromise=new Promise(r=>{started=r;});const held=new Promise(r=>{release=r;});
+ await page.route('**/api/v1/robots/'+a.id+'/model',async route=>{const response=await route.fetch();started();await held;await route.fulfill({response}).catch(()=>{});});
+ await page.locator('#robot-selector').selectOption(a.id);await startedPromise;
+ await page.locator('#robot-selector').selectOption(b.id);await scope(b);release();
+ await page.waitForTimeout(200);await scope(b);
+ await page.unroute('**/api/v1/robots/'+a.id+'/model');
+ await page.route('**/api/v1/robots/'+a.id+'/model',async route=>{const response=await api.get(base+'/api/v1/robots/'+b.id+'/model');await route.fulfill({status:200,contentType:'application/json',body:await response.text()});});
+ await page.locator('#robot-selector').selectOption(a.id);await scope(a,'unavailable');
+ await page.unroute('**/api/v1/robots/'+a.id+'/model');
+ await page.locator('#robot-selector').selectOption(b.id);await scope(b);
+ // Back/forward unscoped links maintain the active workspace; explicit URL selects the requested ID.
+ await page.getByRole('link',{name:'Body',exact:true}).click();await scope(b);
+ await page.goBack();await scope(b);
+ await page.goForward();await scope(b);
+ assert.equal(uploads.length,0,'navigation never imports a robot again');
+ console.log('PASS Workspace: shared model + stream, distinct same-model instances, explicit invalid selection, reload/back/forward, missing model, delayed/wrong model, no reimport');
+}finally{await browser.close();}

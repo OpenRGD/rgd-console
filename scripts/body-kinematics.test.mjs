@@ -53,7 +53,8 @@ test('shared renderer consumes source model, not live telemetry or embedded robo
  const live=load('apps/web/src/components/robot-live.tsx'),section=load('apps/web/src/components/sections.tsx');
  const viewport=load('apps/web/src/components/body-viewport.tsx'),kin=load('apps/web/src/lib/body-kinematics.ts');
  assert.match(live,/<BodyViewport model=\{importedModel\}/);assert.match(section,/<BodyViewport model=\{model\}/);
- assert.match(live,/loadedModel.robotId===selectedRobot\?\.id/);assert.match(section,/loaded.robotId===robot.id/);
+ assert.match(live,/selectedModel:importedModel/);assert.match(section,/selectedRobot\?\.id===robot.id\?selectedModel:null/);
+ assert.match(load('apps/web/src/hooks/use-console.ts'),/scopedValue\(scope,modelRead\)/);
  assert.doesNotMatch(viewport+kin,/\bMotorTelemetry\b|snapshot\.motors|useConsole|apiWrite\(|new WebSocket|\/dev\/tty/);
  assert.match(kin,/physicalPoseVerified:false/);
 });

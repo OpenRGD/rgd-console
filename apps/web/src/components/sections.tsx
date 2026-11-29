@@ -10,7 +10,7 @@ import {
   LockKeyhole, RadioTower, Search, Server, ShieldCheck, Thermometer, Waves, Zap,
 } from 'lucide-react';
 import type { ConsoleEvent, ConsoleStatus, ImportedModel, ModuleManifest, RobotRecord, TelemetrySnapshot } from '@/lib/contracts';
-import { apiGet } from '@/lib/api';
+import { useConsole } from '@/hooks/use-console';
 import { ModelSummary } from './onboarding';
 import { BodyEncoderPanel } from './body-encoder-panel';
 import { describeNominalRpy } from '@/lib/model-metadata';
@@ -129,19 +129,10 @@ export function Electronics({ robot, snapshot, history }: ConsoleData) {
 
 export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
   const now=useNow();
-  const [loaded, setLoaded] = useState<{robotId:string;model:ImportedModel}|null>(null);
-  const model=loaded && loaded.robotId===robot.id && loaded.model.model_id===robot.rgd_model_id ? loaded.model : null;
-  const [selectedJoint, setSelectedJoint] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setLoaded(null); setError(false); setSelectedJoint(null);
-    if (!robot.rgd_model_id) return;
-    void apiGet<ImportedModel>(`/robots/${encodeURIComponent(robot.id)}/model`)
-      .then(data => { if (active && data.model_id===robot.rgd_model_id) setLoaded({robotId:robot.id,model:data}); })
-      .catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [robot.id, robot.rgd_model_id]);
+  const {selectedRobot,selectedModel,modelStatus}=useConsole();
+  const model=selectedRobot?.id===robot.id?selectedModel:null;
+  const [selectedJoint,setSelectedJoint]=useState<string|null>(null);
+  const error=modelStatus==='unavailable';
   const joint = model?.joints.find(j => j.id === selectedJoint) ?? null;
   return <>
     <SectionHeading overline="02 / EMBODIMENT" title="Body" description="Modello corporeo dichiarato e telemetria osservata sono livelli distinti. Nessuna posa viene stimata senza trasformazioni e misure sufficienti." extra={<SourceBadge kind={robot.kind} />} />
@@ -155,7 +146,7 @@ export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
     </div>
     <div className="mt-5"><BodyEncoderPanel model={model} snapshot={snapshot} robotId={robot.id} physicalRobot={robot.kind==='physical'} connected={streamStatus==='live'} now={now} selectedJoint={joint?.id??null}/></div>
     {model && <div className="mt-6"><ModelSummary model={model} /></div>}
-    {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">Il robot selezionato non ha ancora un profilo RGD associato. Apri <a className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</a> per caricarne uno.</div>}
+    {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">{robot.rgd_model_id?'Il modello associato è in caricamento o non disponibile.':'Il robot selezionato non ha ancora un profilo RGD associato.'} Apri <Link className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</Link> per consultare il registro.</div>}
   </>;
 }
 
@@ -193,7 +184,7 @@ export function Memory({ robot, events }: ConsoleData) {
   </>;
 }
 
-export function Modules({ modules }: ConsoleData) {
+export function Modules({ modules }: Pick<ConsoleData,'modules'>) {
   return <ModuleManager bundledModules={modules} />;
 }
 

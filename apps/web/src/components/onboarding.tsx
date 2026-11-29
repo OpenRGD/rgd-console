@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Box as BoxIcon, CheckCircle2, CircleAlert, CircleDot,
   ClipboardList, Cpu, FileArchive, FileCheck2, HardDrive, Info, Layers3,
@@ -66,7 +66,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
   </div>;
 }
 
-export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: RobotRecord | null; onCreated: (robotId: string) => Promise<void> }) {
+export function OnboardingWizard({ selectedRobot, selectedModel:model, workspaceScope, onCreated }: { selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId: string) => Promise<void> }) {
   const [step, setStep] = useState(0);
   const [models, setModels] = useState<ImportedModel[]>([]);
   const [modelId, setModelId] = useState('');
@@ -74,18 +74,19 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
   const [host, setHost] = useState<HostInspection | null>(null);
   const [installDiag, setInstallDiag] = useState<InstallationDiagnostics | null>(null);
   const [hostInventory, setHostInventory] = useState<HostInventory | null>(null);
-  const [model, setModel] = useState<ImportedModel | null>(null);
-  const [readiness, setReadiness] = useState<ReadinessReport | null>(null);
-  const [discovery, setDiscovery] = useState<DiscoveryReport | null>(null);
-  const [bindings, setBindings] = useState<BindingDraft[]>([]);
-  const [halInspection, setHalInspection] = useState<RgdHalInspection | null>(null);
-  const [halError, setHalError] = useState<string | null>(null);
+  const [details,setDetails]=useState<{scope:string;readiness:ReadinessReport;discovery:DiscoveryReport;bindings:BindingDraft[];hal:RgdHalInspection|null;halError:string|null}|null>(null);
+  const scopeRef=useRef<{scope:string|null;robotId:string|null}>({scope:null,robotId:null});
+  const requestRef=useRef<AbortController|null>(null);
   const [componentId, setComponentId] = useState('');
   const [endpointHint, setEndpointHint] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const robotId = selectedRobot?.rgd_model_id ? selectedRobot.id : null;
+  const currentDetails=details?.scope===workspaceScope?details:null;
+  const readiness=currentDetails?.readiness??null, discovery=currentDetails?.discovery??null, bindings=currentDetails?.bindings??[];
+  const halInspection=model&&currentDetails?.hal?.model_id===model.model_id&&currentDetails.hal.source_profile_sha256===model.source_sha256?currentDetails.hal:null;
+  const halError=currentDetails?.halError??(model&&currentDetails?.hal&&!halInspection?'Risposta HAL non associata al modello selezionato':null);
 
   useEffect(() => {
     void apiGet<HostInspection>('/host').then(setHost).catch(() => {});
@@ -94,24 +95,39 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
     void apiGet<ImportedModel[]>('/models').then(setModels).catch(() => {});
   }, []);
   const refreshRobotContext = useCallback(async (id: string) => {
-    const [details, checks, detected, existing, hal] = await Promise.all([
-      apiGet<ImportedModel>(`/robots/${encodeURIComponent(id)}/model`),
-      apiGet<ReadinessReport>(`/robots/${encodeURIComponent(id)}/readiness`),
-      apiGet<DiscoveryReport>(`/robots/${encodeURIComponent(id)}/discovery`),
-      apiGet<BindingDraft[]>(`/robots/${encodeURIComponent(id)}/bindings`),
-      apiGet<RgdHalInspection>(`/robots/${encodeURIComponent(id)}/hal-declarations`)
-        .then(value => ({ value, error: null as string | null }))
-        .catch((reason: unknown) => ({ value: null as RgdHalInspection | null, error: reason instanceof Error ? reason.message : 'HAL non disponibile' })),
-    ]);
-    setModel(details); setModelId(details.model_id); setReadiness(checks); setDiscovery(detected); setBindings(existing); setHalInspection(hal.value); setHalError(hal.error);
+    const {scope,robotId:currentId}=scopeRef.current;
+    if(!scope||id!==currentId)return;
+    requestRef.current?.abort();
+    const abort=new AbortController();requestRef.current=abort;
+    const current=()=>!abort.signal.aborted&&scopeRef.current.scope===scope&&requestRef.current===abort;
+    const path='/robots/'+encodeURIComponent(id);
+    try{
+      const [checks,detected,existing,hal]=await Promise.all([
+        apiGet<ReadinessReport>(path+'/readiness',abort.signal),
+        apiGet<DiscoveryReport>(path+'/discovery',abort.signal),
+        apiGet<BindingDraft[]>(path+'/bindings',abort.signal),
+        apiGet<RgdHalInspection>(path+'/hal-declarations',abort.signal)
+          .then(value=>({value,error:null as string|null}))
+          .catch(()=>({value:null as RgdHalInspection|null,error:'HAL non disponibile'})),
+      ]);
+      if(!current())return;
+      if(checks.robot_id!==id||detected.robot_id!==id||!Array.isArray(existing)||existing.some(b=>b.robot_id!==id))throw Error('Wrong scope');
+      setDetails({scope,readiness:checks,discovery:detected,bindings:existing,hal:hal.value,halError:hal.error});
+    }catch{if(current()){setDetails(null);setError('Dettagli robot non disponibili dal backend.');}}
   }, []);
-  useEffect(() => {
-    if (!robotId) { setReadiness(null); setBindings([]); setDiscovery(null); setModel(null); setHalInspection(null); setHalError(null); return; }
-    void refreshRobotContext(robotId).catch(() => setError('Dettagli robot non disponibili dal backend.'));
-  }, [robotId, refreshRobotContext]);
+  useLayoutEffect(()=>{
+    scopeRef.current={scope:workspaceScope,robotId};
+    setDetails(null);setComponentId('');setEndpointHint('');
+    if(selectedRobot?.rgd_model_id)setModelId(selectedRobot.rgd_model_id);
+    if(!robotId)setStep(old=>old>=2?1:old);
+    return ()=>{requestRef.current?.abort();scopeRef.current={scope:null,robotId:null};};
+  },[workspaceScope,robotId,selectedRobot?.rgd_model_id]);
+  useEffect(()=>{
+    if(robotId)void refreshRobotContext(robotId);
+  },[robotId,workspaceScope,refreshRobotContext]);
 
   const chosenModel = useMemo(() => models.find(m => m.model_id === modelId) ?? null, [models, modelId]);
-  const effectiveModel = model?.model_id === modelId ? model : chosenModel;
+  const effectiveModel = step>=2 ? model : chosenModel;
   const components = effectiveModel ? [
     ...effectiveModel.joints.map(j => ({ id: j.id, category: 'Joint' })),
     ...effectiveModel.sensors.map(s => ({ id: s.id, category: 'Sensor' })),
@@ -159,7 +175,6 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
     try {
       const robot = await apiWrite<RobotRecord>('/instances', { model_id: modelId, name: robotName.trim() });
       await onCreated(robot.id);
-      await refreshRobotContext(robot.id);
       setStep(2);
       setNotice(`Istanza ${robot.name} registrata. Nessun dispositivo fisico è stato attivato.`);
     } catch (e) { setError(e instanceof Error ? e.message : 'Creazione istanza fallita'); }
@@ -175,11 +190,12 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
   };
 
   const saveBinding = async () => {
-    if (!robotId || !componentId || !endpointHint.trim()) { setError('Seleziona un componente e inserisci un riferimento descrittivo.'); return; }
+    if (!robotId || !model || !components.some(c=>c.id===componentId) || !endpointHint.trim()) { setError('Seleziona un componente e inserisci un riferimento descrittivo.'); return; }
     setBusy(true); setError(null); setNotice(null);
     try {
       await apiWrite(`/robots/${encodeURIComponent(robotId)}/bindings`, { component_id: componentId, endpoint_hint: endpointHint });
       await refreshRobotContext(robotId);
+      if(scopeRef.current.scope!==workspaceScope)return;
       setEndpointHint('');
       setNotice('Associazione salvata come BOZZA NON VERIFICATA. Nessuna connessione hardware.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Binding non salvato'); }

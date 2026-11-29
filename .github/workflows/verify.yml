@@ -92,6 +92,12 @@ jobs:
           python3 scripts/rc_lab_smoke.py --seed-synthetic
           python3 scripts/doctor.py
           python3 scripts/check_visual_normal_boundary.py
+      - name: Install pinned Workspace browser test tooling (CI only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/workspace-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/workspace-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual integrated shared Workspace browser regression
+        run: VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/workspace-playwright/node_modules/playwright" node scripts/check_workspace_browser.mjs
       - name: Report and stop RC lab only
         if: always()
         run: |

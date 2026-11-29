@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   isolated-http:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned for the CI-only Playwright browser toolchain
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

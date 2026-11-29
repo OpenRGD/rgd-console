@@ -1,6 +1,7 @@
 /** Actual normal RC browser, CI synthetic only. No physical source, no runtime activation. */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.VISUAL_PLAYWRIGHT_MODULE);
 const base='http://127.0.0.1:8188';
@@ -60,6 +61,52 @@ try{
  await page.getByRole('link',{name:'Body',exact:true}).click();await scope(b);
  await page.goBack();await scope(b);
  await page.goForward();await scope(b);
+ // Native Visual Studio reuses the selected robot, model and socket; no free-text scope.
+ const modelReadsBefore=modelGets.length, socketsBefore=sockets.length;
+ await page.getByRole('link',{name:'Visual Studio',exact:true}).click();await page.waitForURL('**/visual-effects');await scope(b);
+ const studio=page.getByTestId('native-visual-scope');
+ await studio.waitFor();
+ assert.equal(await studio.getAttribute('data-robot-id'),b.id);
+ assert.equal(await page.locator('#robot-selector').count(),1);
+ assert.equal(await page.getByLabel(/Ambito anteprima/).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Simula la sequenza',exact:true}).isDisabled(),true);
+ assert.equal(modelGets.length,modelReadsBefore,'no additional model read on entering native Studio');
+ assert.equal(sockets.length,socketsBefore,'no additional stream on entering native Studio');
+ let rejectNext=false;
+ page.on('dialog',async dialog=>{if(rejectNext){rejectNext=false;await dialog.dismiss();}else await dialog.accept();});
+ const title=page.getByLabel('Nome della sequenza',{exact:true});
+ await title.fill('Draft scoped to B');
+ rejectNext=true;
+ await page.locator('#robot-selector').selectOption(a.id);await scope(b);
+ assert.equal(await page.locator('#robot-selector').inputValue(),b.id);
+ assert.equal(await title.inputValue(),'Draft scoped to B');
+ // The same-model instance receives its own editor, not another robot's draft.
+ await page.locator('#robot-selector').selectOption(a.id);await scope(a);
+ await page.waitForFunction(id=>document.querySelector('[data-testid="native-visual-scope"]')?.getAttribute('data-robot-id')===id,a.id);
+ assert.notEqual(await title.inputValue(),'Draft scoped to B');
+ await title.fill('Draft scoped to A');
+ await page.getByRole('tab',{name:'Scene e regole',exact:true}).click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Esporta profilo JSON',exact:true}).click()]);
+ const exported=await readFile(await download.path());
+ assert.equal(JSON.parse(exported.toString()).robot_id,a.id);
+ await page.locator('#robot-selector').selectOption(c.id);await scope(c);
+ await page.waitForFunction(id=>document.querySelector('[data-testid="native-visual-scope"]')?.getAttribute('data-robot-id')===id,c.id);
+ assert.equal(await studio.getAttribute('data-model-digest'),originalDigest);
+ assert.notEqual(await title.inputValue(),'Draft scoped to A');
+ await page.getByRole('tab',{name:'Scene e regole',exact:true}).click();
+ await page.getByLabel('Scegli profilo Visual Studio JSON').setInputFiles({name:'foreign-profile.json',mimeType:'application/json',buffer:exported});
+ await page.getByRole('status').filter({hasText:'Import rifiutato'}).waitFor();
+ assert.equal(await studio.getAttribute('data-robot-id'),c.id);
+ // A registered model-less instance can preview, but unknown IDs cannot open a substitute editor.
+ await page.locator('#robot-selector').selectOption(noModel.id);await scope(noModel,'none');
+ await page.waitForFunction(id=>document.querySelector('[data-testid="native-visual-scope"]')?.getAttribute('data-robot-id')===id,noModel.id);
+ assert.equal(await studio.getAttribute('data-model-digest'),'');
+ await page.goto(base+'/visual-effects?robot=missing-fixture');
+ await page.getByRole('alert').filter({hasText:'Robot richiesto non presente'}).waitFor();
+ assert.equal(await studio.count(),0);
+ await page.getByRole('region',{name:'Visual Studio non disponibile'}).waitFor();
+ assert.equal(await page.getByLabel(/Ambito anteprima/).count(),0);
  assert.equal(uploads.length,0,'navigation never imports a robot again');
+ console.log('PASS native Visual: same Workspace model/WS, cancel switch, same-model distinct editor, cross-robot file refusal, model-less and unknown selection');
  console.log('PASS Workspace: shared model + stream, distinct same-model instances, explicit invalid selection, reload/back/forward, missing model, delayed/wrong model, no reimport');
 }finally{await browser.close();}

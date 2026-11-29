@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { VisualEffectsStudio } from '@/components/visual-effects-studio';
+import { ConsoleShell } from '@/components/console-shell';
 
 export const metadata: Metadata = {
   title: 'Visual Effects Studio · OpenRGD',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function VisualEffectsPage() {
-  return <VisualEffectsStudio />;
+  return process.env.NEXT_PUBLIC_RGD_VISUAL_LAB==='1' ? <VisualEffectsStudio /> : <ConsoleShell section="visual-effects" />;
 }

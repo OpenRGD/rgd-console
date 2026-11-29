@@ -20,6 +20,7 @@ import { VisualExpressionGallery } from './visual-expression-gallery';
 import { createEmptyDraft,validCompleteDraft,validKey,type StudioProfile,type Zone,type LightEffect,type LightTarget,type EyeTarget,type Target } from '@/lib/visual-studio-profile';
 import { validPreviewRobot,parseVisualJson } from '@/lib/visual-json';
 import { VisualStatusPreview } from './visual-status-preview';
+import type { NativeVisualBinding } from '@/lib/native-visual-workspace';
 
 const EYE_SERVICES = new Set(['boot','connecting','input_accepted','transcribing','awaiting_user','no_input','link_lost','rest']);
 const EYE_MAIN = new Set(['idle','listening','thinking','speaking','error','off']);
@@ -92,7 +93,35 @@ export function VisualEffectsStudio() {
   </div><StudioWorkspace key={robotId} robotId={robotId}/></>;
 }
 
-function StudioWorkspace({robotId}:{robotId:string}) {
+/** Integrated editor receives a resolved local scope from the shared Console shell. */
+export function NativeVisualStudio({binding}:{binding:NativeVisualBinding}) {
+  const ready=binding.status==='ready';
+  useEffect(()=>{
+    if(!ready)return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[ready]);
+  if(binding.status!=='ready'){
+    const message={
+      'no-selection':'Seleziona un robot nel Workspace. Non viene creato un profilo sostitutivo.',
+      'unsupported-id':'L’identificativo locale non è compatibile con il contratto Visual. Nessuna conversione automatica.',
+      'waiting-model':'Attendo il modello RGD già associato al robot.',
+      'unavailable-model':'Modello associato non disponibile o incoerente. Il profilo Visual non viene aperto.',
+    }[binding.status];
+    return <section className="panel p-6" aria-label="Visual Studio non disponibile"><h1 className="text-xl font-semibold">Visual Studio</h1><p role="status" className="mt-3 text-sm text-muted">{message}</p></section>;
+  }
+  return <section data-testid="native-visual-scope" data-robot-id={binding.robotId} data-model-digest={binding.modelDigest??''} className="ve-native min-w-0" aria-label="Visual Studio del Workspace">
+    <div className="mb-4 rounded-xl border border-amber/30 bg-amber/5 p-4 text-xs leading-5 text-slate-200">
+      <strong className="text-amber">Anteprima sintetica del robot selezionato.</strong> {binding.modelDigest?'Il modello associato è condiviso con la Console.':'Nessun modello RGD associato: solo bozza sintetica per questa istanza locale.'}
+      <p className="mt-1">Non è una configurazione installata. Il motore interattivo resta nel laboratorio locale dedicato; qui sono disponibili editor, demo, import ed export. Nessun dato live viene inviato al Director.</p>
+      <p className="mt-1">Esporta le bozze prima di cambiare robot o pagina. I file Visual sono distinti dal modello RGD; l’import controlla il robot dichiarato, non certifica la revisione del modello. Le ricette salvate esplicitamente nel browser sono separate per istanza e digest del modello.</p>
+    </div>
+    <StudioWorkspace key={binding.scopeKey} robotId={binding.robotId} native storageScope={binding.storageScope}/>
+  </section>;
+}
+
+function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;native?:boolean;storageScope?:string}) {
   const [simulation,setSimulation]=useState<SimulationRun|null>(null);
   const [tab,setTab]=useState<WorkspaceTab>('lab');
   const [labTab,setLabTab]=useState<LabTab>('edit');
@@ -300,11 +329,12 @@ function StudioWorkspace({robotId}:{robotId:string}) {
   }
 
   const shadow = face && face.brightness>0 ? '0 0 33px ' + sceneColor(face) + '66' : 'none';
-  return <div className="min-h-screen bg-canvas text-slate-100">
+  const Content=native?'div':'main';
+  return <div className={native?'min-w-0 text-slate-100':'min-h-screen bg-canvas text-slate-100'}>
     <div className="border-b border-line bg-[#0d1721]/95">
       <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-10">
         <div className="flex items-center gap-4">
-          {process.env.NEXT_PUBLIC_RGD_VISUAL_LAB!=='1'&&<Link href="/modules" className="rounded-xl border border-line p-2 text-slate-300 hover:text-mint" aria-label="Torna ai moduli"><ArrowLeft size={19} /></Link>}
+          {!native&&process.env.NEXT_PUBLIC_RGD_VISUAL_LAB!=='1'&&<Link href="/modules" className="rounded-xl border border-line p-2 text-slate-300 hover:text-mint" aria-label="Torna ai moduli"><ArrowLeft size={19} /></Link>}
           <div className="grid h-11 w-11 place-items-center rounded-xl border border-mint/25 bg-mint/10 text-mint"><Sparkles size={23} /></div>
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[.21em] text-mint">OpenRGD · Studio</div>
@@ -318,7 +348,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
       </div>
     </div>
 
-    <main className="mx-auto max-w-[1560px] px-5 py-8 md:px-10">
+    <Content className={native?'min-w-0 py-5':'mx-auto max-w-[1560px] px-5 py-8 md:px-10'}>
       <div id="visual-workspace-top" aria-hidden="true"/>
       <div id="visual-workspace-nav" className="ve-workspace-nav">
         <StudioTabs prefix="studio" label="Sezioni Visual Studio" items={WORKSPACE_TABS} value={tab} onChange={selectTab}/>
@@ -518,7 +548,7 @@ function StudioWorkspace({robotId}:{robotId:string}) {
           <button type="button" className="rounded-lg border border-line px-3 py-2 text-mint" onClick={()=>selectTab('scenes')}>Cambia scena e regole →</button>
         </div>
         <ExpressiveEyesStudio key={profile.robot_id} targetRobotId={profile.robot_id} stageInScene={stageExpressionInScene}
-          selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene}/>
+          selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene} storageScope={storageScope}/>
       </StudioPanel>
       <StudioPanel prefix="studio" id="catalog" active={tab==='catalog'}>
         <ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/>
@@ -537,6 +567,6 @@ function StudioWorkspace({robotId}:{robotId:string}) {
       </StudioPanel>
       {(tab==='scenes'||tab==='eyes')&&<p role="status" className="mt-4 text-xs text-slate-400">{message}</p>}
       <p className="mt-6 flex items-center gap-2 text-[11px] leading-5 text-muted"><ShieldCheck size={14} className="shrink-0 text-mint"/> Studio locale di anteprima · nessuna pubblicazione, attuazione o verifica fisica. Le bozze si conservano passando fra le schede; esportale prima di cambiare profilo o ricaricare la pagina.</p>
-    </main>
+    </Content>
   </div>;
 }

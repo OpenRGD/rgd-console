@@ -10,7 +10,12 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  page.setDefaultTimeout(15000);
  page.on('dialog',dialog=>dialog.accept());
+ const workspaceRequests=[];const workspaceSockets=[];
+ page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/api/'))workspaceRequests.push(req.url());});
+ page.on('websocket',ws=>{if(ws.url().includes('/api/'))workspaceSockets.push(ws.url());});
  await page.goto('http://127.0.0.1:3111/visual-effects');
+ assert.equal(await page.getByLabel(/Ambito anteprima/).count(),1);
+ assert.equal(await page.locator('#robot-selector').count(),0);
  const author=page.getByRole('region',{name:'Laboratorio sequenze espressive'});
  const timeline=page.getByRole('region',{name:'Expression Timeline Studio'});
  const states=author.locator('label').filter({hasText:'Cosa sta facendo?'}).locator('select');
@@ -180,4 +185,6 @@ try{
    traceGraph:true,previewCached:true,previewRecomputed:true,automaticPreview:true,galleryRecipes:21,galleryAppend:true,tutorialFeedback:true,
    compactEditor:true,editOperations:true,draftPreserved:true,hiddenPlaybackPaused:true,mobile:true,
    original:6,uniformWithGestures:6,uniformBaseOnly:6,staleDemoCleared:true,editedRerun:6,newSessionEachRun:true,physicalAuthority:false}));
+ assert.deepEqual(workspaceRequests,[],'isolated lab never requests normal Console API');
+ assert.deepEqual(workspaceSockets,[],'isolated lab never starts normal telemetry');
 }finally{await browser.close();}

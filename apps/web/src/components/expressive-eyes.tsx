@@ -52,12 +52,14 @@ function RangeControl({ label, value, min, max, step, onChange }: {
   </label>;
 }
 
-export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRobotId, selectedSceneExpression }: {
+export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRobotId, selectedSceneExpression, storageScope }: {
   stageInScene?: (expression: EyeExpression) => void;
   currentSceneLabel?: string;
   targetRobotId: string;
   selectedSceneExpression?: EyeExpression;
+  storageScope?: string;
 }) {
+  const storageKey=storageScope===undefined?SAVE_KEY+'.'+targetRobotId:SAVE_KEY+'.workspace.v1.'+storageScope;
   const [current, setCurrent] = useState<EyeExpression>(DEMO_EXPRESSION);
   const [proposalRobotId, setProposalRobotId] = useState<string | null>(targetRobotId);
   const [proposalJson, setProposalJson] = useState(JSON.stringify({ ...DEMO_PROPOSAL, robot_id: targetRobotId }, null, 2));
@@ -68,7 +70,7 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(SAVE_KEY + '.' + targetRobotId);
+      const raw = localStorage.getItem(storageKey);
       const parsed: unknown = raw ? parseVisualJson(raw, 128 * 1024) : [];
       if (Array.isArray(parsed)) setSaved(parsed.filter(validExpression).slice(0, 24));
     } catch { /* Corrupted local drafts do not affect the robot. */ }
@@ -144,7 +146,7 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
     if (!window.confirm('Salvare una bozza nel browser? Non sarà attivata sul robot, né approvata per l’hardware.')) return;
     const items = [current, ...saved.filter(item => item.expression_id !== current.expression_id)].slice(0, 24);
     try {
-      localStorage.setItem(SAVE_KEY + '.' + targetRobotId, JSON.stringify(items));
+      localStorage.setItem(storageKey, JSON.stringify(items));
       setSaved(items);
       setMessage('Bozza salvata SOLO in questo browser. La pubblicazione nel catalogo del robot resta separata.');
     } catch { setMessage('Memorizzazione locale non disponibile. Nessun dispositivo è stato modificato.'); }

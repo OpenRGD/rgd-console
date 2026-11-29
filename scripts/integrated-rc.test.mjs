@@ -5,7 +5,8 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('integrated navigation and CI preserve both studios and CAL',()=>{
  const shell=read('apps/web/src/components/console-shell.tsx'),ci=read('.github/workflows/verify.yml');
  assert.match(shell,/VoiceReadinessPanel key=\{data.robot.id\}/);
- assert.match(shell,/href="\/visual-effects"/);
+ assert.match(read('apps/web/src/lib/navigation.ts'),/id: 'visual-effects'/);
+ assert.match(shell,/<NativeVisualStudio binding=\{visualBinding\}/);
  assert.match(ci,/test_voice_status.py/);
  assert.match(ci,/jsonschema==4.23.0/);
  assert.match(ci,/calibration_contract import validator_for/);

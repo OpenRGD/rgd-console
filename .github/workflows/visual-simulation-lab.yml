@@ -44,6 +44,13 @@ jobs:
           test "$(docker network inspect --format '{{.Driver}}' rgd-visual-simulation-lab-net)" = bridge
           docker network inspect rgd-visual-simulation-lab-net | python3 -c 'import json,sys; n=json.load(sys.stdin)[0]; assert len(n["Containers"]) == 1; assert next(iter(n["Containers"].values()))["Name"] == "rgd-visual-simulation-lab"; assert n["Options"]["com.docker.network.bridge.host_binding_ipv4"] == "127.0.0.1"'
           docker inspect rgd-visual-simulation-lab | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; assert not any(m["Type"] in ("bind","volume") for m in c["Mounts"]); assert not c["HostConfig"]["Privileged"]; assert not c["HostConfig"].get("Devices"); assert c["HostConfig"]["PortBindings"]["3000/tcp"] == [{"HostIp":"127.0.0.1","HostPort":"3111"}]'
+      - name: Install pinned browser test tooling (CI only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/visual-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/visual-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser regression for uniform states and stale traces
+        run: |
+          VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-playwright/node_modules/playwright" node scripts/check_visual-simulation-browser.mjs
       - name: Lab logs and cleanup
         if: always()
         run: |

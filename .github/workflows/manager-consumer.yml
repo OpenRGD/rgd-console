@@ -49,6 +49,7 @@ jobs:
           test "$(git -C .upstream/registry_preview rev-parse HEAD)" = 30e01acb9346ec8fe754607346fcf757d86eed39
           git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD -- services/api services/module-agent apps/web compose.yml compose.rc-lab.yml deploy config
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "${{ github.event.pull_request.base.sha }}" = "d6b412f507a2cd88ec8edf3e9748541ead014146"
           git merge-base --is-ancestor d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD
           python - <<'PY'
           import subprocess
@@ -59,6 +60,7 @@ jobs:
               "scripts/manager_abi_interop.py",
               "services/manager-client/.gitignore",
               "services/manager-client/Cargo.toml",
+              "services/manager-client/Cargo.lock",
               "services/manager-client/src/lib.rs",
               "services/manager-client/src/main.rs",
           }
@@ -81,12 +83,11 @@ jobs:
         run: |
           rustup toolchain install 1.90.0 --profile minimal
           export RGD_CORE_CONTRACTS="$PWD/.upstream/core/contracts"
-          # One-time read-only lock generation; final revision must commit these exact bytes.
-          cargo generate-lockfile --manifest-path services/manager-client/Cargo.toml
-          sha256sum services/manager-client/Cargo.lock
-          sed 's/^/RGD_LOCK_LINE:/' services/manager-client/Cargo.lock
+          echo '19903027dd76d978eefc86a6490e612a4a0ead2841212c945d4c9d0da7fcf704  services/manager-client/Cargo.lock' | sha256sum --check
+          git ls-files --error-unmatch services/manager-client/Cargo.lock
           cargo test --locked --manifest-path services/manager-client/Cargo.toml
           cargo build --locked --manifest-path services/manager-client/Cargo.toml
+          git diff --exit-code -- services/manager-client/Cargo.lock
       - name: Real Python Manager and Rust consumer interoperability
         run: |
           core="$PWD/.upstream/core/contracts"

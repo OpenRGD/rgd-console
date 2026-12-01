@@ -22,6 +22,11 @@ try{
  const cards=['static','periodic','contextual'].map(m=>lab.getByTestId('rhythm-'+m));
  for(const card of cards)await card.waitFor();
  const range=lab.getByLabel('Campione ritmo');
+ const mixerBounds=await lab.getByRole('group',{name:'Expressive Mixer'}).boundingBox();
+ const stageBounds=await lab.getByTestId('rhythm-stage').boundingBox();
+ assert.ok(stageBounds&&mixerBounds&&stageBounds.y<mixerBounds.y,'eyes above technical controls');
+ assert.ok(await lab.getByTestId('rhythm-roundtrip').isVisible());
+ assert.ok(await lab.locator('.ve-rhythm-ring-strip').count()===3);
  async function seek(i){await range.fill(String(i));await range.evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));await page.waitForFunction(i=>document.querySelector('[aria-label="Campione ritmo"]')?.value===String(i),i);}
  const samples=payload.scenarios[0].samples;
  const pulse=samples.findIndex(s=>s.contextual.blink>0.5&&s.periodic.blink===0);
@@ -110,6 +115,13 @@ try{
  const customDownload=page.waitForEvent('download');
  await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).click();
  assert.equal((await customDownload).suggestedFilename(),'visual-rhythm-custom.json');
+ // End-of-trace play restarts, without requesting another dataset.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const last=Number(await range.getAttribute('max'));await seek(last);
+ await lab.getByRole('button',{name:'Riproduci ritmo',exact:true}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Campione ritmo"]')?.value)<Number(document.querySelector('[aria-label="Campione ritmo"]')?.max));
+ await lab.getByRole('button',{name:'Pausa ritmo',exact:true}).click();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile mixer overflow');
  assert.deepEqual(research,['GET','GET','POST']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
- console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true,profileSelection:true,sameTimeReference:true,profileExport:true,customMixer:true,customWorker:true,importDraftAndReset:true}));
+ console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true,profileSelection:true,sameTimeReference:true,profileExport:true,customMixer:true,customWorker:true,importDraftAndReset:true,previewFirst:true,roundtripVisible:true,restartPlayback:true}));
 }finally{await browser.close();}

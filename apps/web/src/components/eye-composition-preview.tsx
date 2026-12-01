@@ -114,13 +114,13 @@ export function CompositionFrameView({data}:{data:CompositionResult}){
 }
 
 /** One shared output view; compact mode does not alter composition or eye geometry. */
-export function CompositionOutputs({data,compact=false,sampledEyes,staticFrame=false}:{data:CompositionResult;compact?:boolean;sampledEyes?:CompositionResult['expression']['eyes'];staticFrame?:boolean}){
+export function CompositionOutputs({data,compact=false,sampledEyes,staticFrame=false,researchCompact=false}:{data:CompositionResult;compact?:boolean;sampledEyes?:CompositionResult['expression']['eyes'];staticFrame?:boolean;researchCompact?:boolean}){
   const style = {
     '--ve-color':data.ring_intent.color,
     opacity:data.ring_intent.brightness/100,
     ...(staticFrame?{transition:'none',animation:'none'}:{}),
   } as CSSProperties;
-  return <div className={compact?'ve-compact-output space-y-3':'grid items-center gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(200px,.8fr)]'}>
+  return <div className={researchCompact?'ve-rhythm-outputs':compact?'ve-compact-output space-y-3':'grid items-center gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(200px,.8fr)]'}>
             {data.blank_pixels_intent
               ? <div className={'grid place-items-center rounded-xl border border-line bg-black p-2 text-center text-xs text-slate-400 '+(compact?'min-h-[100px]':'min-h-[220px]')}>
                   PIXEL NERI PROPOSTI · BACKLIGHT NON VERIFICATO
@@ -130,12 +130,12 @@ export function CompositionOutputs({data,compact=false,sampledEyes,staticFrame=f
                   <EyeScreen side="right" eye={(sampledEyes??data.expression.eyes).right} expression={data.expression} blink={false} staticFrame={staticFrame}/>
                 </div>
             }
-            <div className="rounded-xl border border-line p-4">
+            <div className={researchCompact?'ve-rhythm-ring-strip':'rounded-xl border border-line p-4'}>
               <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">ANELLO · INTENTO FUNZIONALE</div>
-              <div className={'relative mx-auto grid place-items-center '+(compact?'h-20 w-20':'h-32 w-32')}>
-                <div className="ve-ring" style={{...style,inset:'10%',borderWidth:compact?9:14,boxShadow:'none'}}
+              <div className={'relative mx-auto grid place-items-center '+(researchCompact?'h-10 w-10':compact?'h-20 w-20':'h-32 w-32')}>
+                <div className="ve-ring" style={{...style,inset:'10%',borderWidth:researchCompact?5:compact?9:14,boxShadow:'none'}}
                   aria-label={'Ring preview '+data.ring_intent.color}/>
-                <div className="ve-ring-center text-center text-[10px] text-muted">SIMULATO</div>
+                {!researchCompact&&<div className="ve-ring-center text-center text-[10px] text-muted">SIMULATO</div>}
               </div>
               <p className="mt-3 text-center font-mono text-[11px] text-slate-300">
                 {data.ring_intent.color} · {data.ring_intent.brightness}%

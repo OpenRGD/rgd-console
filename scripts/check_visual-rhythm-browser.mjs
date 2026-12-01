@@ -72,6 +72,44 @@ try{
  const download=page.waitForEvent('download');
  await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).click();
  assert.equal((await download).suggestedFilename(),'visual-rhythm-minimal.json');
- assert.deepEqual(research,['GET','GET']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
- console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true,profileSelection:true,sameTimeReference:true,profileExport:true}));
+ // Real Mixer: no request while editing, old validated result stays on screen.
+ const mixer=lab.getByRole('group',{name:'Expressive Mixer'});
+ const apply=mixer.getByRole('button',{name:'Calcola anteprima personalizzata',exact:true});
+ await mixer.waitFor();assert.equal(await apply.isDisabled(),true);
+ await mixer.getByLabel('Vivacità',{exact:true}).fill('135');
+ await mixer.getByText('Bozza modificata · non calcolata',{exact:true}).waitFor();
+ assert.deepEqual(research,['GET','GET']);
+ assert.ok(await lab.getByText('Profilo calcolato: Minimal',{exact:true}).isVisible());
+ const customResponse=page.waitForResponse(r=>r.url().endsWith('/rhythm/custom')&&r.request().method()==='POST');
+ await apply.click();const cr=await customResponse;assert.equal(cr.status(),200);
+ const custom=await cr.json();
+ assert.equal(custom.profile.profile_id,'custom');assert.equal(custom.profile.parameters.micro_intensity_pct,135);
+ await lab.getByText('Profilo calcolato: Personalizzato',{exact:true}).waitFor();
+ assert.equal(await lab.getByTestId('rhythm-time').textContent(),fixedTime);
+ assert.equal(await lab.getByLabel('Scenario ritmo').inputValue(),'idle-gaze');
+ assert.ok(await lab.getByTestId('rhythm-reference').isVisible());
+ assert.equal(await apply.isDisabled(),true);
+ assert.equal(await lab.locator('.ve-iris-scan,.ve-iris-breathe').count(),0);
+ // A valid imported record is a draft only; reset is purely local.
+ const imported={...custom.profile,parameters:{...custom.profile.parameters,geometry_ms:180}};
+ const file=mixer.getByLabel('Importa profilo JSON',{exact:true});
+ await file.setInputFiles({name:'custom.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported))});
+ await mixer.getByText('Bozza modificata · non calcolata',{exact:true}).waitFor();
+ assert.equal(await mixer.getByLabel('Fluidità',{exact:true}).inputValue(),'180');
+ assert.deepEqual(research,['GET','GET','POST']);
+ await mixer.getByRole('button',{name:'Annulla modifiche',exact:true}).click();
+ assert.equal(await mixer.getByLabel('Fluidità',{exact:true}).inputValue(),String(custom.profile.parameters.geometry_ms));
+ assert.equal(await apply.isDisabled(),true);
+ // Refuse ambiguous import without replacing the last applied profile.
+ await file.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"profile_id":"custom","profile_id":"natural"}')});
+ await lab.getByRole('alert').waitFor();
+ assert.ok(await lab.getByText('Profilo calcolato: Personalizzato',{exact:true}).isVisible());
+ assert.equal(await apply.isDisabled(),true);
+ // Export the exact applied custom profile.
+ if(!(await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).isVisible()))await lab.getByText('Avanzate · parametri effettivi',{exact:true}).click();
+ const customDownload=page.waitForEvent('download');
+ await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).click();
+ assert.equal((await customDownload).suggestedFilename(),'visual-rhythm-custom.json');
+ assert.deepEqual(research,['GET','GET','POST']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
+ console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true,profileSelection:true,sameTimeReference:true,profileExport:true,customMixer:true,customWorker:true,importDraftAndReset:true}));
 }finally{await browser.close();}

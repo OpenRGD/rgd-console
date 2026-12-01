@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import type {ChangeEvent} from 'react';
 import {CompositionOutputs} from './eye-composition-preview';
-import {fetchResearch,RHYTHM_OWNER,sampleIndexAt,requireSameResearchTimeline,PROFILE_IDS,type ProfileId,type ResearchBundle,type Scenario} from '@/lib/visual-rhythm-research';
+import {fetchResearch,fetchCustomResearch,customDraft,importRhythmDraft,profileCanonical,RHYTHM_OWNER,sampleIndexAt,requireSameResearchTimeline,PROFILE_IDS,type PresetId,type ResearchProfile,type RhythmParameters,type ResearchBundle,type Scenario} from '@/lib/visual-rhythm-research';
 
 const TITLES={turn:'Turno Voice senza gesti',social:'Turno Voice con gesti sociali','idle-gaze':'Attesa, sguardo e blink periodico'} as const;
 const button='rounded-lg border border-line px-3 py-2 text-xs text-slate-200 disabled:opacity-40';
@@ -12,12 +13,24 @@ const PROFILES={
  natural:{title:'Natural',description:'Equilibrato · riferimento'},
  attentive:{title:'Attentive',description:'Sguardo più reattivo'},
  expressive:{title:'Expressive',description:'Gesti più marcati'},
+ custom:{title:'Personalizzato',description:'Profilo sperimentale calcolato'},
 } as const;
+
+type NumericKey=Exclude<keyof RhythmParameters,'contextual_blink'>;
+function MixerSlider({label,value,min,max,unit,low,high,onChange}:{label:string;value:number;min:number;max:number;unit:string;low:string;high:string;onChange:(value:number)=>void}){
+ return <label className="block min-w-0 rounded-xl border border-line p-3 text-xs">
+  <span className="flex items-center justify-between gap-2"><strong className="text-slate-100">{label}</strong><output className="font-mono text-mint">{value}{unit}</output></span>
+  <input aria-label={label} aria-valuetext={value+unit} className="mt-3 w-full accent-emerald-400" type="range" min={min} max={max} step={1} value={value} onChange={e=>onChange(Number(e.target.value))}/>
+  <span className="mt-1 flex justify-between gap-2 text-[10px] text-muted"><span>{low}</span><span>{high}</span></span>
+ </label>;
+}
 
 export function VisualRhythmResearch({visible}:{visible:boolean}){
  const [data,setData]=useState<ResearchBundle|null>(null);
  const [reference,setReference]=useState<ResearchBundle|null>(null);
- const [requested,setRequested]=useState<ProfileId>('natural');
+ const [requested,setRequested]=useState<PresetId>('natural');
+ const [draft,setDraft]=useState<ResearchProfile|null>(null);
+ const importRevision=useRef(0);
  const [scenario,setScenario]=useState<Scenario['id']>('turn');
  const [index,setIndex]=useState(0);
  const [speed,setSpeed]=useState(1);
@@ -34,13 +47,15 @@ export function VisualRhythmResearch({visible}:{visible:boolean}){
  const referenceRow=reference?.scenarios.find(s=>s.id===scenario)?.samples[index];
  const currentProfile=data?.profile.profile_id??requested;
  const parameters=data?.profile.parameters;
+ const dirty=!!(draft&&data&&profileCanonical(draft.parameters)!==profileCanonical(data.profile.parameters));
+ const p=draft?.parameters;
  const cardModes:readonly ('static'|'periodic'|'contextual'|'reference')[]=mode==='profiles'?['reference','contextual']:modes;
  const target=row?selected?.targets[row.target]:undefined;
  function seek(i:number){setPlaying(false);setIndex(i);currentIndex.current=i;}
  useEffect(()=>{
-  if(!visible){setPlaying(false);request.current?.abort();request.current=null;setLoading(false);}
+  if(!visible){setPlaying(false);request.current?.abort();request.current=null;importRevision.current+=1;setLoading(false);}
  },[visible]);
- useEffect(()=>()=>request.current?.abort(),[]);
+ useEffect(()=>()=>{request.current?.abort();request.current=null;importRevision.current+=1;},[]);
  useEffect(()=>{
   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
   const update=()=>{setReduced(media.matches);if(media.matches)setPlaying(false);};
@@ -62,22 +77,48 @@ export function VisualRhythmResearch({visible}:{visible:boolean}){
   raf=requestAnimationFrame(step);
   return ()=>cancelAnimationFrame(raf);
  },[visible,playing,reduced,samples,speed]);
- async function load(profile:ProfileId=requested){
+ async function calculate(profile:PresetId|ResearchProfile){
   request.current?.abort();
+  importRevision.current+=1;
   const controller=new AbortController();request.current=controller;
   const restore=data?currentIndex.current:0;
-  setRequested(profile);setPlaying(false);setData(null);setLoading(true);setError('');seek(restore);
+  setPlaying(false);setLoading(true);setError('');seek(restore);
   try{
-   const bundle=await fetchResearch(controller.signal,profile);
-   const natural=profile==='natural'?bundle:(reference??await fetchResearch(controller.signal,'natural'));
+   const bundle=typeof profile==='string'?await fetchResearch(controller.signal,profile):await fetchCustomResearch(profile,controller.signal);
+   const natural=bundle.profile.profile_id==='natural'?bundle:(reference??await fetchResearch(controller.signal,'natural'));
    requireSameResearchTimeline(natural,bundle);
    if(request.current!==controller||controller.signal.aborted)return;
-   setReference(natural);setData(bundle);
+   setReference(natural);setData(bundle);setDraft(customDraft(bundle.profile));
+   if(typeof profile==='string')setRequested(profile);
    const size=bundle.scenarios.find(s=>s.id===scenario)?.samples.length??1;
    seek(Math.min(restore,size-1));
-   setMode(profile==='natural'?'all':'profiles');
+   setMode(bundle.profile.profile_id==='natural'?'all':'profiles');
   }catch(e){if(request.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Dataset non disponibile.');}
   finally{if(request.current===controller){request.current=null;setLoading(false);}}
+ }
+ function load(profile:PresetId=requested){
+  if(dirty&&!window.confirm('Sostituire la bozza non calcolata con il preset selezionato?'))return;
+  void calculate(profile);
+ }
+ function changeNumber(key:NumericKey,value:number){
+  importRevision.current+=1;setPlaying(false);setError('');
+  setDraft(previous=>previous?{...previous,parameters:{...previous.parameters,[key]:value}}:previous);
+ }
+ function resetDraft(){
+  importRevision.current+=1;setError('');
+  if(data)setDraft(customDraft(data.profile));
+ }
+ async function importDraft(event:ChangeEvent<HTMLInputElement>){
+  const file=event.target.files?.[0];event.target.value='';
+  if(!file||!data||loading)return;
+  const revision=++importRevision.current;
+  setPlaying(false);setError('');
+  try{
+   if(file.size<1||file.size>8192)throw Error('Profilo vuoto o oltre 8 KiB.');
+   const imported=importRhythmDraft(await file.text());
+   if(importRevision.current!==revision)return;
+   setDraft(imported);
+  }catch(e){if(importRevision.current===revision)setError(e instanceof Error?e.message:'Profilo non valido.');}
  }
  function exportProfile(){
   if(!data)return;
@@ -88,7 +129,7 @@ export function VisualRhythmResearch({visible}:{visible:boolean}){
  function changeScenario(id:Scenario['id']){seek(0);setScenario(id);}
  return <section className="panel min-w-0 overflow-hidden" aria-label="Laboratorio comparativo ritmo espressivo">
   <header className="space-y-2 border-b border-line p-5">
-   <p className="eyebrow text-mint">VISUAL · C.4C.2 · ricerca offline</p>
+   <p className="eyebrow text-mint">VISUAL · C.4C.3 · ricerca offline</p>
    <h2 className="text-xl font-semibold">Scegli il ritmo espressivo</h2>
    <p className="max-w-3xl text-xs leading-5 text-muted">Tre rappresentazioni degli stessi eventi sintetici: target statico, campioni periodici e contestuali calcolati dal motore Python proprietario. Nessuna interpolazione aggiunta dal browser.</p>
    <p className="text-xs text-amber-200">Ambito fisso demo-rhythm-research · non associato al robot selezionato · nessun dispositivo.</p>
@@ -102,12 +143,43 @@ export function VisualRhythmResearch({visible}:{visible:boolean}){
     </button>)}
    </div>
    <div className="flex flex-wrap items-center gap-2">
-    <button type="button" className={button} disabled={loading} onClick={()=>void load()}>{loading?'Caricamento…':data?'Ricarica dataset sintetico':'Carica dataset sintetico'}</button>
+    {currentProfile!=='custom'&&<button type="button" className={button} disabled={loading} onClick={()=>load()}>{loading?'Caricamento…':data?'Ricarica dataset sintetico':'Carica dataset sintetico'}</button>}
     {data&&<span role="status" className="text-xs text-mint">Profilo calcolato: {PROFILES[data.profile.profile_id].title}</span>}
    </div>
+   {loading&&<p role="status" className="text-xs text-muted">Calcolo in corso nel laboratorio Python; il risultato precedente resta visibile.</p>}
    {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
   </header>
-  {selected&&row&&target&&samples&&<div className="space-y-5 p-4 sm:p-5">
+  {p&&data&&draft&&<fieldset disabled={loading} className="min-w-0 space-y-3 border-b border-line p-4 sm:p-5" aria-label="Expressive Mixer">
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <div><h3 className="text-sm font-semibold">Expressive Mixer</h3><p className="mt-1 text-xs text-muted">Regola cinque aspetti del movimento. Calcola quando sei pronto.</p></div>
+    <span role="status" className={'rounded-lg border px-3 py-2 text-xs '+(dirty?'border-amber/40 text-amber-200':'border-line text-muted')}>
+     {dirty?'Bozza modificata · non calcolata':'Bozza allineata al risultato'}
+    </span>
+   </div>
+   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+    <MixerSlider label="Fluidità" value={p.geometry_ms} min={160} max={360} unit=" ms" low="Rapida" high="Distesa" onChange={v=>changeNumber('geometry_ms',v)}/>
+    <MixerSlider label="Reattività" value={p.active_gaze_ms} min={60} max={Math.min(120,p.gaze_ms)} unit=" ms" low="Rapida" high="Graduale" onChange={v=>changeNumber('active_gaze_ms',v)}/>
+    <MixerSlider label="Vivacità" value={p.micro_intensity_pct} min={0} max={150} unit="%" low="Assente" high="Marcata" onChange={v=>changeNumber('micro_intensity_pct',v)}/>
+    <MixerSlider label="Ritmo" value={p.blink_interval_pct} min={75} max={150} unit="%" low="Più frequenti" high="Più rari" onChange={v=>changeNumber('blink_interval_pct',v)}/>
+    <MixerSlider label="Respiro" value={p.breath_intensity_pct} min={0} max={150} unit="%" low="Assente" high="Marcato" onChange={v=>changeNumber('breath_intensity_pct',v)}/>
+   </div>
+   <details className="rounded-xl border border-line p-3 text-xs text-muted"><summary className="cursor-pointer">Regolazioni avanzate della bozza</summary>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+     <MixerSlider label="Sguardo normale" value={p.gaze_ms} min={Math.max(80,p.active_gaze_ms)} max={180} unit=" ms" low="Rapido" high="Graduale" onChange={v=>changeNumber('gaze_ms',v)}/>
+     <MixerSlider label="Durata blink" value={p.blink_duration_pct} min={80} max={120} unit="%" low="Breve" high="Lungo" onChange={v=>changeNumber('blink_duration_pct',v)}/>
+     <MixerSlider label="Durata microespressione" value={p.micro_duration_ms} min={160} max={400} unit=" ms" low="Breve" high="Lunga" onChange={v=>changeNumber('micro_duration_ms',v)}/>
+     <MixerSlider label="Periodo respiro" value={p.breath_period_pct} min={75} max={150} unit="%" low="Rapido" high="Lento" onChange={v=>changeNumber('breath_period_pct',v)}/>
+    </div>
+    <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={p.contextual_blink} onChange={e=>{importRevision.current+=1;setPlaying(false);setDraft(previous=>previous?{...previous,parameters:{...previous.parameters,contextual_blink:e.target.checked}}:previous);}}/> Blink contestuale</label>
+   </details>
+   <div className="flex flex-wrap items-center gap-2">
+    <button type="button" disabled={!dirty||loading} className="rounded-lg border border-mint/40 bg-mint/10 px-4 py-2 text-xs font-semibold text-mint disabled:opacity-40" onClick={()=>void calculate(draft)}>Calcola anteprima personalizzata</button>
+    <button type="button" disabled={!dirty} className={button} onClick={resetDraft}>Annulla modifiche</button>
+    <label className={button+' cursor-pointer'}>Importa profilo JSON<input className="sr-only" type="file" accept=".json,application/json" aria-label="Importa profilo JSON" onChange={importDraft}/></label>
+   </div>
+   <p className="text-[11px] leading-5 text-muted">La bozza non modifica gli occhi finché non viene ricalcolata. I parametri sono esclusivamente di ricerca; il riferimento Natural, i dati sorgente e gli stati funzionali non cambiano.</p>
+  </fieldset>}
+  {selected&&row&&target&&samples&&<fieldset disabled={loading} className="min-w-0 space-y-5 p-4 sm:p-5" aria-label="Anteprima calcolata">
    <div className="grid gap-3 md:grid-cols-3">
     <label className="text-xs text-muted">Scenario
      <select aria-label="Scenario ritmo" className="mt-1 block w-full rounded-lg border border-line bg-[#111e2b] p-2 text-slate-100" value={scenario} onChange={e=>changeScenario(e.target.value as Scenario['id'])}>
@@ -180,9 +252,9 @@ export function VisualRhythmResearch({visible}:{visible:boolean}){
      ].map(([label,value])=><div key={label} className="flex justify-between gap-2 rounded border border-line p-2"><dt>{label}</dt><dd className="font-mono text-slate-100">{value}</dd></div>)}
     </dl>
     <p className="mt-3 break-all font-mono text-[10px]">{data.profile_digest}</p>
-    <p className="mt-2">Valori calcolati dal profilo Python, non modificati dal browser. Esporta il JSON per una prova custom offline; nessuna configurazione robot.</p>
+    <p className="mt-2">Valori dell’ultimo profilo calcolato dal motore Python. Esportazione del risultato applicato, non della bozza. Nessuna configurazione robot.</p>
     <button type="button" className={button+' mt-2'} onClick={exportProfile}>Esporta profilo JSON</button>
    </details>}
-  </div>}
+  </fieldset>}
  </section>;
 }

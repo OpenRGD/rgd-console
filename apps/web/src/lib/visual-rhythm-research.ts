@@ -6,7 +6,8 @@ import {labAllowed} from './visual-simulation-client.ts';
 
 export const RHYTHM_OWNER='5bc4e991c407fa248e6d3ec23900118d9b46f897';
 export const PROFILE_IDS=['minimal','natural','attentive','expressive'] as const;
-export type ProfileId=typeof PROFILE_IDS[number];
+export type PresetId=typeof PROFILE_IDS[number];
+export type ProfileId=PresetId|'custom';
 export type RhythmParameters={geometry_ms:number;gaze_ms:number;active_gaze_ms:number;
  blink_interval_pct:number;blink_duration_pct:number;micro_duration_ms:number;micro_intensity_pct:number;
  breath_period_pct:number;breath_intensity_pct:number;contextual_blink:boolean};
@@ -39,7 +40,7 @@ function parseOrnament(x:unknown,target:CompositionResult):Ornament{
  need(integer(x.geometry_ms,360)&&integer(x.gaze_ms,180)&&integer(x.gaze_duration_ms,180));
  return x as unknown as Ornament;
 }
-function parseProfile(value:unknown,expected:ProfileId):ResearchProfile{
+export function parseProfile(value:unknown,expected:ProfileId):ResearchProfile{
  need(exact(value,['schema_version','profile_id','parameters','preview_only','non_actuating','grants_authority']));
  need(value.schema_version==='openrgd.visual.rhythm-profile.v0.1-candidate'&&value.profile_id===expected&&
       value.preview_only===true&&value.non_actuating===true&&value.grants_authority===false);
@@ -53,6 +54,17 @@ function parseProfile(value:unknown,expected:ProfileId):ResearchProfile{
  }
  need(typeof p.contextual_blink==='boolean'&&Number(p.active_gaze_ms)<=Number(p.gaze_ms));
  return value as unknown as ResearchProfile;
+}
+export function customDraft(value:ResearchProfile):ResearchProfile{
+ return {...value,profile_id:'custom',parameters:{...value.parameters}};
+}
+/** Imported named parameters are a custom draft, never trusted preset identity. */
+export function importRhythmDraft(raw:string):ResearchProfile{
+ const v=parseVisualJson(raw,8192);
+ need(!!v&&typeof v==='object'&&!Array.isArray(v));
+ const id=(v as Record<string,unknown>).profile_id;
+ need(typeof id==='string'&&[...PROFILE_IDS,'custom'].includes(id));
+ return customDraft(parseProfile(v,id as ProfileId));
 }
 export function parseResearchBundle(value:unknown,expected:ProfileId='natural'):ResearchBundle{
  need(exact(value,['schema_version','owner_commit','robot_id','nominal_sample_ms','preview_only','non_actuating','source_authenticated','hardware_commands_sent','physical_output_observed','actuation_enabled','profile','profile_digest','scenarios']));
@@ -109,11 +121,30 @@ export function sampleIndexAt(samples:ResearchSample[],time:number):number{
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(samples[mid].t<=time)lo=mid;else hi=mid-1;}
  return lo;
 }
-export async function fetchResearch(signal:AbortSignal,profile:ProfileId='natural'){
+function requireResearchLab(){
  if(typeof window==='undefined'||!labAllowed(window.location.origin,process.env.NEXT_PUBLIC_RGD_VISUAL_LAB))throw Error('Apri il laboratorio locale.');
+}
+export async function fetchResearch(signal:AbortSignal,profile:PresetId='natural'){
+ requireResearchLab();
  if(!PROFILE_IDS.includes(profile))throw Error('Profilo non valido.');
  const path='/__visual_simulation/rhythm'+(profile==='natural'?'':'/'+profile);
  const res=await fetch(path,{headers:{'X-OpenRGD-Visual-Lab':'1'},credentials:'omit',cache:'no-store',redirect:'error',signal});
+ return readResearch(res,profile);
+}
+export async function fetchCustomResearch(profile:ResearchProfile,signal:AbortSignal){
+ requireResearchLab();
+ const requested=parseProfile(profile,'custom');
+ const canonical=profileCanonical(requested);
+ const res=await fetch('/__visual_simulation/rhythm/custom',{method:'POST',
+  headers:{'X-OpenRGD-Visual-Lab':'1','Content-Type':'application/json'},
+  body:canonical,credentials:'omit',cache:'no-store',redirect:'error',signal});
+ const bundle=await readResearch(res,'custom');
+ need(profileCanonical(bundle.profile)===canonical);
+ return bundle;
+}
+async function readResearch(res:Response,profile:ProfileId){
+ if(res.status===429)throw Error('Motore occupato. Riprova con Calcola anteprima.');
+ if(res.status===422||res.status===400)throw Error('Profilo rifiutato dal motore Python. Verifica le regolazioni.');
  if(!res.ok||!res.headers.get('content-type')?.startsWith('application/json'))throw Error('Dataset di ricerca non disponibile nella build locale.');
  const reader=res.body?.getReader();if(!reader)throw Error('Risposta vuota.');
  const decoder=new TextDecoder('utf-8',{fatal:true});let raw='',size=0;

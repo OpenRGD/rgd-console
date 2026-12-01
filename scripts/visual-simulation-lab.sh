@@ -17,12 +17,16 @@ git -C "$root" archive "$revision" apps/web labs/visual-simulation/Dockerfile | 
 mkdir "$stage/visual-owner"
 git -C "$owner" archive "$pin" src/rgd_visual packs/eyes/core-v0.1.json | tar -x -C "$stage/visual-owner"
 printf '%s\n' "$pin" > "$stage/visual-owner/COMMIT"
-# Optional, exact research checkout is consumed only during source preparation.
-# The resulting immutable JSON, not the new owner Python package, enters image.
+# Exact source and generator are staged only for the existing isolated lab.
+# No research Python is installed or loaded by the normal/RC Console.
 if [ -n "$research_owner" ]; then
-  for preset in natural minimal attentive expressive; do
-    python3 -I -B "$root/scripts/prepare_visual_rhythm_research.py" --owner "$research_owner" --preset "$preset" --out "$stage/apps/web/lab/rhythm-research-$preset.json"
+  git -C "$root" archive "$revision" scripts/prepare_visual_rhythm_research.py release/visual-rhythm-research-pin.json | tar -x -C "$stage"
+  generator="$stage/scripts/prepare_visual_rhythm_research.py"
+  python3 -I -B "$generator" --owner "$research_owner" --preset natural --out "$stage/apps/web/lab/rhythm-research-natural.json" --stage-owner "$stage/apps/web/lab/research-owner"
+  for preset in minimal attentive expressive; do
+    python3 -I -B "$generator" --owner "$research_owner" --preset "$preset" --out "$stage/apps/web/lab/rhythm-research-$preset.json"
   done
+  cp "$generator" "$stage/apps/web/lab/rhythm_generator.py"
 fi
 sudo docker build -f "$stage/labs/visual-simulation/Dockerfile" --label "org.opencontainers.image.revision=$revision" --label "org.openrgd.visual.owner.revision=$pin" -t "$image" "$stage"
 network=rgd-visual-simulation-lab-net

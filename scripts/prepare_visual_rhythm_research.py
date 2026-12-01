@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build a finite local research dataset from exact Visual owner Git objects.
 
-No runtime transport, renderer, actual robot, network or authority. The new
-owner checkout is used at build time only, never installed in the lab image.
+No actual robot, network or authority. Build-time presets and the isolated
+finite custom worker use this same dataset generator and exact owner source.
 """
 from copy import deepcopy
 import argparse
@@ -129,13 +129,16 @@ def scenario(key, frames, pack, classes, profile):
     return {"id": key, "targets": targets, "samples": rows}
 
 
-def generate(owner_root, pin, preset_name):
+def generate(owner_root, pin, preset_name=None, *, profile_record=None):
     sys.path.insert(0, str(owner_root / "src"))
     from rgd_visual.director_runtime import DirectorRuntime
     from rgd_visual.expressive_continuity import ExpressiveContinuity
     from rgd_visual.contextual_rhythm import ProfiledRhythm
-    from rgd_visual.rhythm_profiles import preset
-    profile = preset(preset_name)
+    from rgd_visual.rhythm_profiles import preset, parse_profile
+    need((preset_name is None) != (profile_record is None), "Select exactly one profile source")
+    profile = preset(preset_name) if profile_record is None else parse_profile(profile_record)
+    if profile_record is not None:
+        need(profile.profile_id == "custom", "Custom profile required")
     from rgd_visual.expression_packs import load_pack
     pack = load_pack(owner_root / "packs/eyes/core-v0.1.json")
     original = json.loads((owner_root / "examples/expressions/director-runtime.synthetic.json").read_bytes())
@@ -146,13 +149,16 @@ def generate(owner_root, pin, preset_name):
     scenarios = [scenario("turn", clean, pack, classes, profile),
                  scenario("social", original, pack, classes, profile),
                  scenario("idle-gaze", idle_scenario(original[0]), pack, classes, profile)]
+    # Acceptance probes for named presets are not additional admission
+    # rules for a valid experimental custom profile.
     p = profile.parameters
-    need(any(r["contextual"]["blink_kind"] == "contextual" for r in scenarios[0]["samples"])
-         == p.contextual_blink, "Contextual blink profile mismatch")
-    need(any(r["contextual"]["micro"] > 0 for r in scenarios[0]["samples"]) ==
-         (p.micro_intensity_pct > 0), "Micro pulse profile mismatch")
-    need(any(r["contextual"]["breath"] > 0 for r in scenarios[2]["samples"]) ==
-         (p.breath_intensity_pct > 0), "Visual breath profile mismatch")
+    if profile_record is None:
+        need(any(r["contextual"]["blink_kind"] == "contextual" for r in scenarios[0]["samples"])
+             == p.contextual_blink, "Contextual blink profile mismatch")
+        need(any(r["contextual"]["micro"] > 0 for r in scenarios[0]["samples"]) ==
+             (p.micro_intensity_pct > 0), "Micro pulse profile mismatch")
+        need(any(r["contextual"]["breath"] > 0 for r in scenarios[2]["samples"]) ==
+             (p.breath_intensity_pct > 0), "Visual breath profile mismatch")
     need(any(r["periodic"]["blink"] > 0 for r in scenarios[2]["samples"]), "No periodic blink")
     return {"schema_version": "console.visual.rhythm-research.v0.2-candidate",
             "owner_commit": pin["commit"], "robot_id": ROBOT, "nominal_sample_ms": SAMPLE_MS,
@@ -162,10 +168,34 @@ def generate(owner_root, pin, preset_name):
             "actuation_enabled": False, "scenarios": scenarios}
 
 
+def verify_materialized(root, pin):
+    """Recheck the exact allowlisted source bytes in the read-only lab image."""
+    need(pin["status"] == "offline_research_only" and pin["physical_authority"] is False
+         and pin["live_ingress"] is False and pin["installable"] is False, "Research pin boundary")
+    for path, oid in pin["artifact_blobs"].items():
+        target = root / path
+        need(target.is_file() and not target.is_symlink() and target.stat().st_size <= 128*1024,
+             "Invalid materialized source")
+        raw = target.read_bytes()
+        need(hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest() == oid,
+             "Materialized source mismatch")
+
+
+def stage_verified_owner(source, pin, destination):
+    destination.mkdir(parents=False, exist_ok=False)
+    for path in pin["artifact_blobs"]:
+        target = destination / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((source / path).read_bytes())
+    (destination / "PIN.json").write_text(json.dumps(pin, sort_keys=True), encoding="utf-8")
+    verify_materialized(destination, pin)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--stage-owner", type=Path, help="Build-only stage exact source for finite custom worker")
     parser.add_argument("--preset", choices=("minimal", "natural", "attentive", "expressive"), default="natural")
     args = parser.parse_args()
     pin = json.loads(PIN_FILE.read_bytes())
@@ -174,6 +204,9 @@ def main():
     with TemporaryDirectory(prefix="visual-rhythm-source-") as tmp:
         materialize(args.owner.resolve(strict=True), pin, Path(tmp))
         value = generate(Path(tmp), pin, args.preset)
+        if args.stage_owner is not None:
+            need(args.preset == "natural", "Stage owner with reference dataset only")
+            stage_verified_owner(Path(tmp), pin, args.stage_owner)
     raw = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
     need(0 < len(raw) <= MAX_BYTES, "Research dataset too large")
     with args.out.open("xb") as file:

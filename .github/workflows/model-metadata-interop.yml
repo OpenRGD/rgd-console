@@ -2,6 +2,8 @@ name: CONSOLE-023C model metadata interop
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
       - 'services/api/src/model.rs'
       - 'services/api/src/model_import.rs'
       - 'contracts/console/v1/model.schema.json'
@@ -48,6 +50,8 @@ jobs:
         with:
           python-version: '3.11'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner core_model _interop/core
       - name: Build fixtures from actual pinned Core parser, no hardware
         run: |
           test "$(git -C _interop/core rev-parse HEAD)" = afe1a831b950a4e6560f0285a0103fc4eaa343b7

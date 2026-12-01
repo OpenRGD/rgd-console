@@ -1,8 +1,8 @@
 /** UI projection only: no metrology, authority, installation or report production. */
 import type {CalibrationInspection,VersionedCalibrationInspection,CalibrationVersion,ImportedModel,RobotRecord,ModuleCatalog} from './contracts.ts';
-import {matchingModel} from './workspace-context.ts';
-
-export const CAL_PINS = {'0.2.0':'81700401e2fa6d370a86b6c1f5a48802bc5f1fc7','0.2.1':'292d42aab5e04392b736693233811734bffb603e'} as const;
+import {resolveConsumerModel} from './workspace-context.ts';
+import {CAL_PINS} from './consumer-contract-pins.ts';
+export {CAL_PINS};
 export type Preview = CalibrationInspection | VersionedCalibrationInspection;
 export type CalibrationSelection = CalibrationVersion | 'legacy';
 export const validEnvelope = (value: unknown, version: CalibrationSelection): value is Preview => {
@@ -46,9 +46,10 @@ export function nativeCalibrationBinding(robot:RobotRecord|null,model:ImportedMo
  if(robot.kind!=='physical')return {status:'not-physical'};
  const expected=robot.rgd_model_id;
  if(!expected)return {status:'no-model'};
- if(modelStatus==='loading')return {status:'loading-model'};
- if(modelStatus!=='ready'||!model||!matchingModel(model,expected))return {status:'unavailable-model'};
- return {status:'ready',scopeKey:JSON.stringify([scope,model.source_sha256]),robotId:robot.id,robotName:robot.name,modelId:model.model_id,modelName:model.name,sourceDigest:model.source_sha256};
+ const resolved=resolveConsumerModel(robot,model,modelStatus,scope);
+ if(resolved.status==='loading')return {status:'loading-model'};
+ if(resolved.status!=='ready')return {status:'unavailable-model'};
+ return {status:'ready',scopeKey:resolved.scopeKey,robotId:robot.id,robotName:robot.name,modelId:resolved.model.model_id,modelName:resolved.model.name,sourceDigest:resolved.digest};
 }
 
 export type ReadyCalibrationBinding=Extract<CalibrationBinding,{status:'ready'}>;

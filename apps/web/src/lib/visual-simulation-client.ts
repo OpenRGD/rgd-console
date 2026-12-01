@@ -4,7 +4,8 @@ import {parseDirectorTimeline, MAX_DIRECTOR_FILE, type DirectorFrame} from './vi
 import type {DirectorStep} from './visual-sequence-author.ts';
 
 export const LAB_ORIGIN='http://127.0.0.1:3111';
-export const OWNER_COMMIT='1cd2d4ba5b86dba428a89e18b1e31317db82cc6b';
+import {VISUAL_DIRECTOR_COMMIT} from './consumer-contract-pins.ts';
+export const OWNER_COMMIT=VISUAL_DIRECTOR_COMMIT;
 const SCHEMA='console.visual.simulation-lab.v0.1-candidate';
 const fields=['schema_version','owner_commit','preview_only','non_actuating','physical_output_observed','actuation_enabled'];
 export type SimulationRun={title:string;frames:DirectorFrame[]};

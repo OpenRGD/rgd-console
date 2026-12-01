@@ -2,6 +2,9 @@ name: CAL-CONSOLE-021D4C actual versioned consumer
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
       - 'services/module-agent/calibration*'
       - 'services/module-agent/server.py'
       - 'services/api/src/**'
@@ -49,6 +52,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: rustup toolchain install 1.90.0 --profile minimal
       - run: python -m pip install 'jsonschema[format]==4.23.0'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner cal_candidate _d4c/accepted --owner cal_replay _d4c/owner --owner registry_legacy _d4c/registry
       - name: Exact report schema compatibility
         run: |
           cmp _d4c/accepted/contracts/passive-report.v0.2.schema.json services/module-agent/calibration-contracts/passive-report.v0.2.schema.json

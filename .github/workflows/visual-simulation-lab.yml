@@ -2,6 +2,8 @@ name: DIRECTOR-0.2C isolated simulation lab
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
       - 'apps/web/**'
       - 'labs/visual-simulation/**'
       - 'scripts/*visual-simulation*'
@@ -26,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner visual_director _interop/visual
       - name: Build and start actual isolated lab from exact Git trees
         run: bash scripts/visual-simulation-lab.sh _interop/visual
       - name: Wait for lab

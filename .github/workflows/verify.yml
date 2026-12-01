@@ -25,6 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify local versioned consumer lock and negative cases
+        run: |
+          python3 scripts/check_consumer_contracts.py
+          python3 -m unittest discover -s scripts -p 'test_consumer_contracts.py' -v
+          python3 -O -m unittest discover -s scripts -p 'test_consumer_contracts.py' -v
       - run: node --test scripts/*.test.mjs
       - run: python3 -m unittest discover -s scripts -p 'test_host_snapshot.py' -v
       - run: python3 -m unittest discover -s scripts -p 'test_voice_status.py' -v

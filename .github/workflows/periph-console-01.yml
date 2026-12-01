@@ -2,6 +2,9 @@ name: PERIPH-CONSOLE-01 pinned read-only consumer
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
       - 'apps/web/src/lib/periph-*.ts'
       - 'apps/web/src/components/peripherals-panel.tsx'
       - 'apps/web/package.json'
@@ -35,6 +38,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: '1.100.0'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner periph _interop/periph
       - name: Verify exact owner pin and all seven schema blobs
         run: |
           test "$(git -C _interop/periph rev-parse HEAD)" = a36c2d7c42b0bb3f4b2e4c78b42b999be0fac6cd

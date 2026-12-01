@@ -2,6 +2,9 @@ name: CAL-CONSOLE-021C pinned consumer conformance
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
       - 'services/module-agent/calibration*'
       - 'services/module-agent/calibration-contracts/**'
       - 'services/module-agent/tests/**'
@@ -43,6 +46,8 @@ jobs:
         with:
           python-version: '3.11'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner cal_schema .upstream/cal --owner cal_legacy .upstream/legacy --owner registry_legacy .upstream/registry
       - name: Verify exact upstream bytes and schema IDs
         run: |
           test "$(git -C .upstream/cal rev-parse HEAD)" = 646dbc05bcefd15942b25bb55b3c99096f0cccc9

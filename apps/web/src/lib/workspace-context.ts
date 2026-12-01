@@ -50,6 +50,17 @@ export function matchingModel(value:unknown,expectedId:string):value is Imported
   stringList(value.module_refs)&&stringList(value.missing_modules)&&stringList(value.warnings)&&
   idList(value.links)&&idList(value.joints)&&idList(value.sensors);
 }
+/** Shared local model projection for Studio consumers. No identity, grants or transport. */
+export type ConsumerModel = {status:'loading'|'unavailable'} |
+ {status:'none';scopeKey:string;digest:null} |
+ {status:'ready';scopeKey:string;digest:string;model:ImportedModel};
+export function resolveConsumerModel(robot:RobotRecord,model:ImportedModel|null,modelStatus:string,scope:string):ConsumerModel {
+ const expected=robot.rgd_model_id??null;
+ if(!expected)return model===null&&modelStatus==='none'?{status:'none',scopeKey:JSON.stringify([scope,null]),digest:null}:{status:'unavailable'};
+ if(modelStatus==='loading')return {status:'loading'};
+ if(modelStatus!=='ready'||!model||!matchingModel(model,expected))return {status:'unavailable'};
+ return {status:'ready',scopeKey:JSON.stringify([scope,model.source_sha256]),digest:model.source_sha256,model};
+}
 export function matchesRobot(value:unknown,robot:Pick<RobotRecord,'id'|'kind'>):boolean {
  return record(value)&&value.robot_id===robot.id&&value.source_kind===robot.kind;
 }

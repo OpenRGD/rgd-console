@@ -2,6 +2,9 @@ name: CONSOLE-023E Visual consumer interop
 on:
   pull_request:
     paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
       - 'apps/web/src/components/visual-*.tsx'
       - 'apps/web/src/components/expressive-eyes.tsx'
       - 'apps/web/src/components/eye-composition-preview.tsx'
@@ -41,6 +44,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner visual_director _interop/visual --owner visual_status _interop/status
       - name: Generate owner synthetic outputs only
         run: |
           test "$(git -C _interop/visual rev-parse HEAD)" = 1cd2d4ba5b86dba428a89e18b1e31317db82cc6b

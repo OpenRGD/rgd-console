@@ -11,8 +11,8 @@ export { DEMO_EXPRESSION, validExpression } from '@/lib/visual-expression';
 export type { EyeExpression, EyeParams } from '@/lib/visual-expression';
 
 const SAVE_KEY = 'openrgd.visual.eyes.operator-drafts.v0.1';
-export function EyeScreen({ eye, side, expression, blink }: {
-  eye: EyeParams; side: 'left' | 'right'; expression: EyeExpression; blink: boolean;
+export function EyeScreen({ eye, side, expression, blink, staticFrame=false }: {
+  eye: EyeParams; side: 'left' | 'right'; expression: EyeExpression; blink: boolean; staticFrame?:boolean;
 }) {
   const cy = 83;
   const ry = 13 + (blink ? .12 : eye.openness) * 34;
@@ -20,7 +20,7 @@ export function EyeScreen({ eye, side, expression, blink }: {
   const x = 105 + eye.gaze_x * 30;
   const y = cy + eye.gaze_y * 24;
   const clipId = 've-eye-clip-' + side + '-' + useId().replace(/:/g, '_');
-  const moving = expression.animation.mode === 'scan' ? 've-iris-scan' : expression.animation.mode === 'breathe' ? 've-iris-breathe' : '';
+  const moving = staticFrame ? '' : expression.animation.mode === 'scan' ? 've-iris-scan' : expression.animation.mode === 'breathe' ? 've-iris-breathe' : '';
   return <div className="ve-expressive-screen">
     <div className="ve-expressive-screen-tag">DISPLAY {side === 'left' ? 'SINISTRO' : 'DESTRO'} · SIMULATO</div>
     <svg viewBox="0 0 210 155" role="img" aria-label={'Anteprima occhio ' + (side === 'left' ? 'sinistro' : 'destro') + ' per ' + expression.label}>

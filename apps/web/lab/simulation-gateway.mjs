@@ -1,5 +1,6 @@
 /** Only imported by the separately launched local simulation lab. */
 import {spawn} from 'node:child_process';
+import {readFileSync,statSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 export const LAB_ORIGIN='http://127.0.0.1:3111';
@@ -75,14 +76,29 @@ function compute(raw,res){
  });
 }
 export function createSimulationHandler(){
+ // Fixed build-time evidence only; no request parameters, worker, or file path.
+ let research=null;
+ const researchPath=resolve(labDir,'rhythm-research.json');
+ try{
+  if(statSync(researchPath).size>MAX_OUTPUT)throw Error('Research bundle too large');
+  const raw=readFileSync(researchPath);
+  if(raw.length<1||raw.length>MAX_OUTPUT)throw Error('Research bundle size');
+  research=JSON.parse(raw.toString('utf8'));
+  if(research.owner_commit!=='94c482752bf1895c906ffe79ca789c051314f47d'||research.schema_version!=='console.visual.rhythm-research.v0.1-candidate'||
+     research.preview_only!==true||research.non_actuating!==true||research.source_authenticated!==false||
+     research.hardware_commands_sent!==false||research.physical_output_observed!==false||research.actuation_enabled!==false)
+   throw Error('Research bundle boundary');
+ }catch(error){if(error?.code!=='ENOENT')throw error;}
  let busy=false;
  return async function handle(req,res){
   const status=req.url==='/__visual_simulation/status';
   const simulate=req.url==='/__visual_simulation/run';
-  if(!status&&!simulate){json(res,404,{error:'not_found'});return;}
-  if(req.method!==(status?'GET':'POST')){json(res,405,{error:'method'});return;}
+  const rhythm=req.url==='/__visual_simulation/rhythm';
+  if(!status&&!simulate&&!rhythm){json(res,404,{error:'not_found'});return;}
+  if(req.method!==(simulate?'POST':'GET')){json(res,405,{error:'method'});return;}
   if(!allowed(req,simulate)){json(res,403,{error:'local_lab_only'});return;}
   if(status){json(res,200,STATUS);return;}
+  if(rhythm){if(research===null){json(res,404,{error:'research_not_built'});return;}json(res,200,research);return;}
   if(busy){json(res,429,{error:'busy'});return;}
   busy=true;
   try{

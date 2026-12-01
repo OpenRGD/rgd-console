@@ -48,7 +48,8 @@ def main():
             require(headers.get("X-OpenRGD-Lab") == "console-025a",
                     "Unexpected RC gateway")
         for path, body in (("/__visual_simulation/status", None),
-                           ("/__visual_simulation/run", b"[]")):
+                           ("/__visual_simulation/run", b"[]"),
+                           ("/__visual_simulation/rhythm", None)):
             code, _, headers = request(origin, path, body)
             require(code in (404, 405),
                     f"{port} {path}: expected absent route, received HTTP {code}")

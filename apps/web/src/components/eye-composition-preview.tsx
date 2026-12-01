@@ -114,10 +114,11 @@ export function CompositionFrameView({data}:{data:CompositionResult}){
 }
 
 /** One shared output view; compact mode does not alter composition or eye geometry. */
-export function CompositionOutputs({data,compact=false}:{data:CompositionResult;compact?:boolean}){
+export function CompositionOutputs({data,compact=false,sampledEyes,staticFrame=false}:{data:CompositionResult;compact?:boolean;sampledEyes?:CompositionResult['expression']['eyes'];staticFrame?:boolean}){
   const style = {
     '--ve-color':data.ring_intent.color,
     opacity:data.ring_intent.brightness/100,
+    ...(staticFrame?{transition:'none',animation:'none'}:{}),
   } as CSSProperties;
   return <div className={compact?'ve-compact-output space-y-3':'grid items-center gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(200px,.8fr)]'}>
             {data.blank_pixels_intent
@@ -125,8 +126,8 @@ export function CompositionOutputs({data,compact=false}:{data:CompositionResult;
                   PIXEL NERI PROPOSTI · BACKLIGHT NON VERIFICATO
                 </div>
               : <div className="ve-expressive-pair">
-                  <EyeScreen side="left" eye={data.expression.eyes.left} expression={data.expression} blink={false}/>
-                  <EyeScreen side="right" eye={data.expression.eyes.right} expression={data.expression} blink={false}/>
+                  <EyeScreen side="left" eye={(sampledEyes??data.expression.eyes).left} expression={data.expression} blink={false} staticFrame={staticFrame}/>
+                  <EyeScreen side="right" eye={(sampledEyes??data.expression.eyes).right} expression={data.expression} blink={false} staticFrame={staticFrame}/>
                 </div>
             }
             <div className="rounded-xl border border-line p-4">

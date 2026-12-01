@@ -2,7 +2,8 @@
 set -euo pipefail
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 pin=1cd2d4ba5b86dba428a89e18b1e31317db82cc6b
-owner="${1:?Usage: bash scripts/visual-simulation-lab.sh /path/to/pinned-visual-checkout}"
+owner="${1:?Usage: bash scripts/visual-simulation-lab.sh /path/to/pinned-visual-checkout [research-owner-checkout]}"
+research_owner="${2:-}"
 test "$(git -C "$owner" rev-parse HEAD)" = "$pin"
 revision="$(git -C "$root" rev-parse HEAD)"
 name=rgd-visual-simulation-lab
@@ -16,6 +17,11 @@ git -C "$root" archive "$revision" apps/web labs/visual-simulation/Dockerfile | 
 mkdir "$stage/visual-owner"
 git -C "$owner" archive "$pin" src/rgd_visual packs/eyes/core-v0.1.json | tar -x -C "$stage/visual-owner"
 printf '%s\n' "$pin" > "$stage/visual-owner/COMMIT"
+# Optional, exact research checkout is consumed only during source preparation.
+# The resulting immutable JSON, not the new owner Python package, enters image.
+if [ -n "$research_owner" ]; then
+  python3 -I -B "$root/scripts/prepare_visual_rhythm_research.py" --owner "$research_owner" --out "$stage/apps/web/lab/rhythm-research.json"
+fi
 sudo docker build -f "$stage/labs/visual-simulation/Dockerfile" --label "org.opencontainers.image.revision=$revision" --label "org.openrgd.visual.owner.revision=$pin" -t "$image" "$stage"
 network=rgd-visual-simulation-lab-net
 if sudo docker network inspect "$network" >/dev/null 2>&1; then

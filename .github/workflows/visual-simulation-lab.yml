@@ -7,6 +7,9 @@ on:
       - 'apps/web/**'
       - 'labs/visual-simulation/**'
       - 'scripts/*visual-simulation*'
+      - 'scripts/*visual-rhythm*'
+      - 'scripts/prepare_visual_rhythm_research.py'
+      - 'release/visual-rhythm-research-pin.json'
       - '.github/workflows/visual-simulation-lab.yml'
   workflow_dispatch:
 permissions:
@@ -25,13 +28,19 @@ jobs:
           ref: 1cd2d4ba5b86dba428a89e18b1e31317db82cc6b
           path: _interop/visual
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-visual-feedback
+          ref: 94c482752bf1895c906ffe79ca789c051314f47d
+          path: _interop/visual-rhythm
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify shared consumer contract lock against owner checkout
         run: python3 scripts/check_consumer_contracts.py --owner visual_director _interop/visual
       - name: Build and start actual isolated lab from exact Git trees
-        run: bash scripts/visual-simulation-lab.sh _interop/visual
+        run: bash scripts/visual-simulation-lab.sh _interop/visual _interop/visual-rhythm
       - name: Wait for lab
         run: |
           for i in $(seq 1 60); do
@@ -41,6 +50,8 @@ jobs:
           exit 1
       - name: Actual HTTP synthetic authoring roundtrip and negative guards
         run: node --experimental-strip-types scripts/check_visual-simulation-http.mjs
+      - name: Check fixed rhythm research endpoint and exact owner projection
+        run: node --experimental-strip-types scripts/check_visual-rhythm-http.mjs
       - name: Verify isolation configuration
         run: |
           test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' rgd-visual-simulation-lab)" = true
@@ -55,6 +66,7 @@ jobs:
       - name: Browser regression for uniform states and stale traces
         run: |
           VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-playwright/node_modules/playwright" node scripts/check_visual-simulation-browser.mjs
+          VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-playwright/node_modules/playwright" node scripts/check_visual-rhythm-browser.mjs
       - name: Lab logs and cleanup
         if: always()
         run: |

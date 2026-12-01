@@ -1,0 +1,58 @@
+/** Real hydrated comparison UI; shared renderer static in all research modes. */
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+const mod=process.env.VISUAL_PLAYWRIGHT_MODULE;
+if(!mod)throw Error('Test-only Playwright required');
+const {chromium}=await import(pathToFileURL(join(mod,'index.mjs')).href);
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
+ page.setDefaultTimeout(20000);
+ const api=[],sockets=[],research=[];
+ page.on('request',req=>{const p=new URL(req.url()).pathname;if(p.startsWith('/api/'))api.push(p);if(p.endsWith('/rhythm'))research.push(req.method());});
+ page.on('websocket',ws=>sockets.push(ws.url()));
+ await page.goto('http://127.0.0.1:3111/visual-effects');
+ await page.getByRole('tab',{name:'4 · Ritmo',exact:true}).click();
+ const lab=page.getByRole('region',{name:'Laboratorio comparativo ritmo espressivo'});
+ await lab.waitFor();assert.equal(research.length,0);
+ const response=page.waitForResponse(r=>r.url().endsWith('/__visual_simulation/rhythm'));
+ await lab.getByRole('button',{name:'Carica dataset sintetico',exact:true}).click();
+ const r=await response;assert.equal(r.status(),200);const payload=await r.json();
+ const cards=['static','periodic','contextual'].map(m=>lab.getByTestId('rhythm-'+m));
+ for(const card of cards)await card.waitFor();
+ const range=lab.getByLabel('Campione ritmo');
+ async function seek(i){await range.fill(String(i));await range.evaluate(el=>el.dispatchEvent(new Event('input',{bubbles:true})));await page.waitForFunction(i=>document.querySelector('[aria-label="Campione ritmo"]')?.value===String(i),i);}
+ const samples=payload.scenarios[0].samples;
+ const pulse=samples.findIndex(s=>s.contextual.blink>0.5&&s.periodic.blink===0);
+ assert.ok(pulse>0);
+ await seek(pulse);
+ await page.waitForFunction(t=>document.querySelector('[data-testid="rhythm-time"]')?.textContent===t+' ms',samples[pulse].t);
+ const heights=await Promise.all(cards.map(c=>c.locator('svg ellipse').first().getAttribute('ry')));
+ assert.notEqual(heights[0],heights[2]);
+ assert.equal(await lab.locator('.ve-iris-scan,.ve-iris-breathe').count(),0);
+ assert.ok(await lab.locator('.ve-ring').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).transitionDuration==='0s')));
+ const expectedRing=payload.scenarios[0].targets[samples[pulse].target].ring_intent.color;
+ for(const card of cards)assert.ok(await card.getByLabel('Ring preview '+expectedRing,{exact:true}).isVisible());
+ await lab.getByRole('button',{name:'Frame successivo',exact:true}).click();assert.equal(await range.inputValue(),String(pulse+1));
+ await lab.getByRole('button',{name:'Frame precedente',exact:true}).click();assert.equal(await range.inputValue(),String(pulse));
+ await lab.getByRole('button',{name:'Inizio',exact:true}).click();
+ await lab.getByLabel('Velocità ritmo').selectOption('0.5');
+ await lab.getByRole('button',{name:'Riproduci ritmo',exact:true}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Campione ritmo"]')?.value)>0);
+ await page.getByRole('tab',{name:'Catalogo',exact:true}).click();
+ await page.getByRole('tab',{name:'Laboratorio',exact:true}).click();
+ const paused=await range.inputValue();await page.waitForTimeout(300);
+ assert.equal(await range.inputValue(),paused);assert.ok(await lab.getByRole('button',{name:'Riproduci ritmo',exact:true}).isVisible());
+ await lab.getByLabel('Scenario ritmo').selectOption('idle-gaze');assert.equal(await range.inputValue(),'0');
+ await lab.getByLabel('Modalità confronto').selectOption('contextual');
+ assert.equal(await lab.getByTestId('rhythm-static').count(),0);
+ assert.ok(await lab.getByTestId('rhythm-contextual').isVisible());
+ await page.emulateMedia({reducedMotion:'reduce'});await lab.getByText('Movimento ridotto:',{exact:false}).waitFor();
+ assert.equal(await lab.getByRole('button',{name:'Riproduci ritmo',exact:true}).isDisabled(),true);
+ await lab.getByRole('button',{name:'Frame successivo',exact:true}).click();assert.equal(await range.inputValue(),'1');
+ await page.setViewportSize({width:390,height:844});await lab.getByLabel('Modalità confronto').selectOption('all');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile research overflow');
+ assert.deepEqual(research,['GET']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
+ console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true}));
+}finally{await browser.close();}

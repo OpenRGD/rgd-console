@@ -289,14 +289,17 @@ test('v0.4B calibration inspection is only an operator-triggered, no-motion brid
 test('v0.4B frontend separates nominal declarations from physical observations', () => {
   const ui = file('apps/web/src/components/calibration-inspector.tsx');
   const manager = file('apps/web/src/components/module-manager.tsx');
-  assert.match(manager, /<CalibrationInspector ready=\{/);
-  assert.match(manager, /CAL_PINS\[v\]/);
-  assert.match(ui, /current_robot_position_observed === false/);
-  assert.match(ui, /physical_drift_evaluated === false/);
+  const boundary=file('apps/web/src/lib/native-calibration-workspace.ts');
+  assert.match(manager, /href="\/calibration"/);
+  assert.doesNotMatch(manager, /<CalibrationInspector|apiWrite<Preview>/);
+  assert.match(boundary, /CAL_PINS\[version\]/);
+  assert.match(boundary, /current_robot_position_observed === false/);
+  assert.match(boundary, /physical_drift_evaluated === false/);
   assert.match(ui, /apiWrite<Preview>/);
-  assert.match(ui, /module_version:version/);
-  assert.match(ui, /calibration\/versioned/);
-  assert.match(ui, /robot\.kind === 'physical' && !!robot\.rgd_model_id/);
+  assert.match(boundary, /module_version:version/);
+  assert.match(boundary, /calibration\/versioned/);
+  assert.match(boundary, /robot\.kind!=='physical'/);
+  assert.match(ui,/matchesCalibrationScope\(payload,version,binding\)/);
   assert.match(ui, /Esporta JSON/);
   assert.match(file('apps/web/src/lib/contracts.ts'), /interface CalibrationInspection/);
 });

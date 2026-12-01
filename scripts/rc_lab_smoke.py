@@ -13,7 +13,7 @@ BASE='http://127.0.0.1:8188'
 MARKER='console-025a'
 LAB_IDS={'rc-lab-sim','rc-lab-unbound'}
 MAX_REPLY=8*1024*1024
-PAGES=('/overview','/onboarding','/body','/live','/live/configure','/voice','/visual-effects','/boot','/peripherals')
+PAGES=('/overview','/onboarding','/body','/live','/live/configure','/voice','/visual-effects','/calibration','/boot','/peripherals')
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
@@ -88,7 +88,7 @@ def read_checks():
         require(r['id'] in LAB_IDS or (r['id'].startswith('instance-') and r['adapter_id']=='console.unbound.v1'),'Non-lab registry; stop')
     for path in PAGES:
         require(bool(call(path,json_reply=False)),f'Empty web route {path}')
-    print('PASS lab gateway, nine HTTP pages and non-actuating authority')
+    print('PASS lab gateway, ten HTTP pages and non-actuating authority')
     return robots
 
 def fixture(name,partial):

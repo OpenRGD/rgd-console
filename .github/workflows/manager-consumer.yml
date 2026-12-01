@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -46,8 +47,26 @@ jobs:
           test "$(git -C .upstream/manager rev-parse HEAD)" = acd89eb774e0223ce82df487902918bf9f06294b
           test "$(git -C .upstream/registry_legacy rev-parse HEAD)" = 0268b3748042d04fd3561553616388368881e04a
           test "$(git -C .upstream/registry_preview rev-parse HEAD)" = 30e01acb9346ec8fe754607346fcf757d86eed39
-          git diff --exit-code 3d99f0f17d0aae5c46496e70a61900d8484cceb1 HEAD -- services/api services/module-agent apps/web compose.yml compose.rc-lab.yml deploy config
-          git diff --check 3d99f0f17d0aae5c46496e70a61900d8484cceb1 HEAD
+          git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD -- services/api services/module-agent apps/web compose.yml compose.rc-lab.yml deploy config
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          git merge-base --is-ancestor d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD
+          python - <<'PY'
+          import subprocess
+          base = "d6b412f507a2cd88ec8edf3e9748541ead014146"
+          expected = {
+              ".github/workflows/manager-consumer.yml",
+              "docs/MANAGER-CONSUMER-01.md",
+              "scripts/manager_abi_interop.py",
+              "services/manager-client/.gitignore",
+              "services/manager-client/Cargo.toml",
+              "services/manager-client/src/lib.rs",
+              "services/manager-client/src/main.rs",
+          }
+          changed = set(subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines())
+          if changed != expected:
+              raise SystemExit(f"Unexpected reconciliation delta: {sorted(changed ^ expected)}")
+          PY
+          git diff --check d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD
           test "$(git hash-object .upstream/core/contracts/module-vocabulary/v0.1.0/schemas/module-vocabulary.schema.json)" = 0619f020c6456e4cd5061ffb2d03bc364d4803e3
           test "$(git hash-object .upstream/core/contracts/module-publication/v0.1.0/schemas/module-publication.schema.json)" = 0425e00b018c004a8965cd521d4ebb5ba862034c
           test "$(git hash-object .upstream/core/contracts/release-ledger/v0.1.0/schemas/release-ledger.schema.json)" = 5a40c6f5f67c1959f28b5be8ff4b3fa900abac1b
@@ -62,8 +81,12 @@ jobs:
         run: |
           rustup toolchain install 1.90.0 --profile minimal
           export RGD_CORE_CONTRACTS="$PWD/.upstream/core/contracts"
-          cargo test --manifest-path services/manager-client/Cargo.toml
-          cargo build --manifest-path services/manager-client/Cargo.toml
+          # One-time read-only lock generation; final revision must commit these exact bytes.
+          cargo generate-lockfile --manifest-path services/manager-client/Cargo.toml
+          sha256sum services/manager-client/Cargo.lock
+          sed 's/^/RGD_LOCK_LINE:/' services/manager-client/Cargo.lock
+          cargo test --locked --manifest-path services/manager-client/Cargo.toml
+          cargo build --locked --manifest-path services/manager-client/Cargo.toml
       - name: Real Python Manager and Rust consumer interoperability
         run: |
           core="$PWD/.upstream/core/contracts"

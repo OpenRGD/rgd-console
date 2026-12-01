@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowUpRight, Blocks, CheckCircle2, CloudDownload, Cpu, ExternalLink, HardDrive,
   LockKeyhole, PackageOpen, RefreshCw, ShieldCheck, Terminal, XCircle } from 'lucide-react';
-import type { ModuleCatalog, ModuleInstallJob, ModuleManifest, RegistryEntry } from '@/lib/contracts';
+import type { ModuleInstallJob, ModuleManifest, RegistryEntry } from '@/lib/contracts';
 import { apiGet, apiWrite } from '@/lib/api';
 import { EmptyState, Panel, Pill, SectionHeading, StateBlock } from './ui';
-import { CalibrationInspector, CAL_PINS } from './calibration-inspector';
+import Link from 'next/link';
+import { useModuleCatalog } from '@/hooks/use-module-catalog';
 
 const JOB_KEY = 'openrgd.console.module-manager.active-job';
 const statusText: Record<string, string> = {
@@ -61,9 +62,7 @@ function RegistryModuleCard({ entry, onInstall, disabled }: {
 }
 
 export function ModuleManager({ bundledModules }: { bundledModules: ModuleManifest[] }) {
-  const [catalog, setCatalog] = useState<ModuleCatalog | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const {catalog,error,loading,loadCatalog}=useModuleCatalog();
   const [selected, setSelected] = useState<RegistryEntry | null>(null);
   const [typed, setTyped] = useState('');
   const [jobId, setJobId] = useState<string | null>(null);
@@ -72,22 +71,10 @@ export function ModuleManager({ bundledModules }: { bundledModules: ModuleManife
   const [submitting, setSubmitting] = useState(false);
   const lastFinished = useRef<string | null>(null);
 
-  const loadCatalog = useCallback(async () => {
-    try {
-      const value = await apiGet<ModuleCatalog>('/modules/catalog');
-      if (value.manager_contract !== 'console.module-manager.v0.4a' || value.actuation_enabled !== false) throw new Error('Contratto Registry non atteso');
-      setCatalog(value); setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Module Agent non raggiungibile');
-      setCatalog(null);
-    } finally { setLoading(false); }
-  }, []);
-
   useEffect(() => {
-    void loadCatalog();
     const saved = localStorage.getItem(JOB_KEY);
     if (saved && /^[a-f0-9]{32}$/.test(saved)) setJobId(saved);
-  }, [loadCatalog]);
+  }, []);
 
   useEffect(() => {
     if (!jobId) return;
@@ -160,7 +147,7 @@ export function ModuleManager({ bundledModules }: { bundledModules: ModuleManife
       {!loading && catalog?.catalog.length === 0 && <EmptyState title="Nessun modulo distribuito" message="Il catalogo non dichiara versioni disponibili." />}
       {catalog && <div className="space-y-4 p-5 sm:p-6">{catalog.catalog.map(item => <RegistryModuleCard key={`${item.descriptor.id}:${item.descriptor.version}`} entry={item} onInstall={entry => { setInstallError(null); setSelected(entry); setTyped(''); }} disabled={Boolean(working)} />)}</div>}
     </Panel>
-    {catalog && <CalibrationInspector ready={catalog.catalog.some(item => item.descriptor.id === 'org.openrgd.calibration' && item.descriptor.version === '0.2.0' && item.installation.state === 'ready')} versions={(['0.2.0','0.2.1'] as const).filter(v=>catalog.catalog.some(item=>item.descriptor.id==='org.openrgd.calibration'&&item.descriptor.version===v&&item.descriptor.source.commit_sha===CAL_PINS[v]&&item.installation.state==='ready'))}/>}
+    <div className="mt-6" id="calibration-passive-inspector"><Panel title="Calibration Studio" subtitle="L'ispezione del modello è ora nel Workspace, separata dalla gestione software"><div className="p-5 text-xs text-muted">Utilizza il robot già selezionato, senza importare nuovamente il modello RGD. <Link href="/calibration" className="ml-2 font-semibold text-mint hover:underline">Apri Calibration Studio</Link></div></Panel></div>
     <div className="mt-6"><Panel title="Moduli interni della Console" subtitle="Registro separato da software distribuito esternamente">
       <div className="divide-y divide-line">{bundledModules.map(m => <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6"><div><p className="mono text-xs text-slate-200">{m.id}</p><p className="mt-1 text-[11px] text-muted">v{m.version} · {m.capabilities.join(', ') || 'nessuna capability attiva'}</p></div><Pill tone={m.status === 'installed' ? 'mint' : 'neutral'}>{m.status.replaceAll('_', ' ')}</Pill></div>)}</div>
     </Panel></div>

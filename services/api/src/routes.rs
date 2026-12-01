@@ -140,6 +140,24 @@ async fn calibration_inspect(
     Path(robot_id): Path<String>, State(state): State<AppState>, headers: HeaderMap,
 ) -> Result<Json<Value>, HttpError> {
     if !mutation_allowed(&headers) { return Err(mutation_error()); }
+    calibration_inspect_inner(robot_id, state, None).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CalibrationVersionSelection { module_id: String, module_version: String }
+
+async fn calibration_inspect_versioned(
+    Path((robot_id, version)): Path<(String, String)>, State(state): State<AppState>, headers: HeaderMap,
+    Json(selection): Json<CalibrationVersionSelection>,
+) -> Result<Json<Value>, HttpError> {
+    if !mutation_allowed(&headers) { return Err(mutation_error()); }
+    if selection.module_id != "org.openrgd.calibration" || selection.module_version != version || module_manager::cal_source_pin(&version).is_none() {
+        return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "calibration_version_mismatch", "Selezione CAL esplicita non ammessa"));
+    }
+    calibration_inspect_inner(robot_id, state, Some(version)).await
+}
+async fn calibration_inspect_inner(robot_id: String, state: AppState, version: Option<String>) -> Result<Json<Value>, HttpError> {
     let robot = state.find_robot(&robot_id).await.ok_or_else(not_found)?;
     let model_id = robot.rgd_model_id.ok_or_else(|| fail(
         StatusCode::CONFLICT, "model_not_attached", "Importa un modello RGD e registra una distinta istanza fisica"))?;
@@ -155,14 +173,17 @@ async fn calibration_inspect(
     }
     let bytes = tokio::fs::read(&archive_path).await.map_err(|_| fail(
         StatusCode::INTERNAL_SERVER_ERROR, "archive_read_failed", "Impossibile leggere l'archivio ZIP"))?;
+    if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 { return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "unsafe_archive", "Archivio ZIP oltre limite")); }
     let actual_digest = format!("sha256:{:x}", Sha256::digest(&bytes));
     if actual_digest != model.source_sha256 {
         return Err(fail(StatusCode::CONFLICT, "archive_integrity_mismatch", "Archivio originale modificato: ispezione rifiutata"));
     }
-    let inspection = module_manager::inspect_calibration(bytes).await
-        .map_err(|error| fail(error.status, "calibration_inspect_failed", error.message))?;
+    let inspection = match version.as_deref() {
+        Some(v) => module_manager::inspect_calibration_versioned(bytes, v).await,
+        None => module_manager::inspect_calibration(bytes).await,
+    }.map_err(|error| fail(error.status, "calibration_inspect_failed", error.message))?;
     let envelope = json!({
-        "schema_version":"console.calibration-inspection.v0.4b",
+        "schema_version":if version.is_some() { module_manager::CAL_VERSIONED_WRAPPER } else { "console.calibration-inspection.v0.4b" },
         "robot_id":robot_id.clone(),
         "source_model_id":model.model_id.clone(),
         "source_profile_sha256":model.source_sha256.clone(),
@@ -173,7 +194,11 @@ async fn calibration_inspect(
         "actuation_enabled":false,
         "inspection":inspection
     });
-    state.save_calibration_preview(&robot_id, &envelope).await.map_err(|_| fail(
+    let saved = match version.as_deref() {
+        Some(v) => state.save_versioned_calibration_preview(&robot_id, v, &envelope).await,
+        None => state.save_calibration_preview(&robot_id, &envelope).await,
+    };
+    saved.map_err(|_| fail(
         StatusCode::INTERNAL_SERVER_ERROR, "report_persistence_failed", "Ispezione completata, salvataggio del report non riuscito"))?;
     Ok(Json(envelope))
 }
@@ -183,6 +208,14 @@ async fn calibration_last(
 ) -> Result<Json<Value>, HttpError> {
     if state.find_robot(&robot_id).await.is_none() { return Err(not_found()); }
     Ok(Json(state.last_calibration_preview(&robot_id).await.unwrap_or(Value::Null)))
+}
+
+async fn calibration_last_versioned(
+    Path((robot_id, version)): Path<(String, String)>, State(state): State<AppState>,
+) -> Result<Json<Value>, HttpError> {
+    if module_manager::cal_source_pin(&version).is_none() { return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "calibration_version_mismatch", "Versione CAL non ammessa")); }
+    if state.find_robot(&robot_id).await.is_none() { return Err(not_found()); }
+    Ok(Json(state.last_versioned_calibration_preview(&robot_id, &version).await.unwrap_or(Value::Null)))
 }
 
 /// Boot health differs from boot readiness. A failed profile check must
@@ -487,6 +520,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/robots/{id}/hal-declarations", get(robot_hal_declarations))
         .route("/api/v1/robots/{id}/calibration/inspect", axum::routing::post(calibration_inspect))
         .route("/api/v1/robots/{id}/calibration/last", get(calibration_last))
+        .route("/api/v1/robots/{id}/calibration/versioned/{version}/inspect", axum::routing::post(calibration_inspect_versioned).layer(DefaultBodyLimit::max(4096)))
+        .route("/api/v1/robots/{id}/calibration/versioned/{version}/last", get(calibration_last_versioned))
         .route("/api/v1/robots/{id}/readiness", get(readiness))
         .route("/api/v1/robots/{id}/discovery", get(discovery))
         .route("/api/v1/robots/{id}/bindings", get(bindings).post(propose_binding))

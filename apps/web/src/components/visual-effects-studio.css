@@ -1,0 +1,102 @@
+.ve-ring-shell {
+  position: relative;
+  width: min(256px, 80vw);
+  height: min(256px, 80vw);
+  display: grid;
+  place-items: center;
+}
+
+.ve-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 24px solid var(--ve-color, #40fad2);
+  outline: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--ve-color) 48%, transparent);
+  transition: border-color .2s ease, opacity .2s ease;
+}
+
+.ve-ring-center {
+  position: relative;
+  z-index: 1;
+  width: 69%;
+  height: 69%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #2a3947;
+  border-radius: 999px;
+  background: #0a121c;
+}
+
+.ve-pulse { animation: ve-pulse 2s ease-in-out infinite; }
+.ve-chase {
+  border-color: transparent;
+  background: conic-gradient(from 0deg, transparent, var(--ve-color) 25%, transparent 55%, var(--ve-color) 75%, transparent);
+  mask-image: radial-gradient(circle, transparent 62%, black 64%);
+  animation: ve-chase 3s linear infinite;
+}
+.ve-wave { animation: ve-wave 2.8s ease-in-out infinite; }
+
+@keyframes ve-pulse { 0%,100% { transform:scale(1); } 50% { transform:scale(.95); } }
+@keyframes ve-chase { to { transform:rotate(360deg); } }
+@keyframes ve-wave { 0%,100% { filter:brightness(.55); } 50% { filter:brightness(1.3); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ve-pulse,.ve-chase,.ve-wave { animation: none; }
+}
+
+/* Workspace navigation: one visible activity, independent mounted drafts. */
+.ve-workspace-panel[hidden] { display: none !important; }
+.ve-workspace-panel:focus-visible { outline: 2px solid #40fad2; outline-offset: 4px; border-radius: 12px; }
+.ve-workspace-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  border: 1px solid #263748;
+  border-radius: 14px;
+  background: #0d1721;
+  box-shadow: 0 8px 24px #06101a80;
+  scroll-margin-top: 8px;
+}
+.ve-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ve-workspace-tab {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #9caebd;
+  text-align: left;
+}
+.ve-workspace-tab:hover { background: #152634; color: #e4eef5; }
+.ve-workspace-tab[aria-selected="true"] {
+  border-color: #40fad24d;
+  background: #40fad214;
+  color: #40fad2;
+}
+.ve-workspace-tab:focus-visible { outline: 2px solid #40fad2; outline-offset: 2px; }
+.ve-sequence-list { max-height: 390px; overflow: auto; }
+@media (max-width: 640px) {
+  .ve-workspace-nav { position: static; }
+  .ve-workspace-tab { padding: 8px 10px; font-size: 11px; }
+  .ve-sequence-list { max-height: 240px; }
+}
+
+.ve-gallery-thumb .ve-expressive-pair { padding: 4px; gap: 4px; border-radius: 8px; }
+.ve-gallery-thumb .ve-expressive-screen { border-width: 2px; border-radius: 6px; }
+.ve-gallery-thumb .ve-expressive-screen-tag { display: none; }
+
+/* The normal Workspace has its own sticky header. The standalone lab is unchanged. */
+.ve-native .ve-workspace-nav { top: 82px; }
+.ve-native #visual-workspace-top { scroll-margin-top: 88px; }
+@media (max-width: 640px) { .ve-native .ve-workspace-nav { position: static; } }

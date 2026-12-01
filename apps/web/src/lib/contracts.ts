@@ -193,6 +193,8 @@ export interface RgdJoint {
   parent_link: string | null;
   child_link: string | null;
   origin_xyz_m: number[] | null;
+  /** Optional for legacy stored RGD imports; never infer a physical zero. */
+  origin_rpy_rad?: number[] | null;
   axis_xyz: number[] | null;
   lower_limit: number | null;
   upper_limit: number | null;
@@ -416,6 +418,16 @@ export interface CalibrationInspection {
     report: CalibrationPassiveReport;
   };
 }
+
+export type CalibrationVersion = '0.2.0' | '0.2.1';
+export type VersionedCalibrationInspection = Omit<CalibrationInspection,'schema_version'|'inspection'> & {
+  schema_version: 'console.calibration-inspection.versioned.v0.1-candidate';
+  inspection: Omit<CalibrationInspection['inspection'],'inspection_contract'|'module_version'> & {
+    inspection_contract: 'console.passive-calibration.versioned.v0.1-candidate';
+    module_version: CalibrationVersion;
+    source_commit: string;
+  };
+};
 
 /** A console boot report is a diagnostic, NEVER a physical runtime permit. */
 export type BootState = 'checking' | 'setup_required' | 'ready_non_actuating' | 'recovery_required' | 'validator_unavailable';

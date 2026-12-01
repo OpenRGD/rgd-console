@@ -25,12 +25,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify local versioned consumer lock and negative cases
+        run: |
+          python3 scripts/check_consumer_contracts.py
+          python3 -m unittest discover -s scripts -p 'test_consumer_contracts.py' -v
+          python3 -O -m unittest discover -s scripts -p 'test_consumer_contracts.py' -v
       - run: node --test scripts/*.test.mjs
       - run: python3 -m unittest discover -s scripts -p 'test_host_snapshot.py' -v
+      - run: python3 -m unittest discover -s scripts -p 'test_voice_status.py' -v
       - run: python3 -m unittest discover -s scripts -p 'test_upgrade_v04a.py' -v
       - run: python3 -m unittest discover -s scripts -p 'test_upgrade_v04b.py' -v
       - run: python3 -m unittest discover -s scripts -p 'test_upgrade_v04c.py' -v
       - run: python3 -m unittest discover -s scripts -p 'test_upgrade_v04d.py' -v
+      - name: Install CAL local schema validation test dependency
+        run: python3 -m pip install 'jsonschema==4.23.0'
       - run: python3 -m unittest discover -s services/module-agent/tests -p 'test_*.py' -v
       - run: PYTHONPATH=services/boot-manager python3 -m unittest discover -s services/boot-manager -p 'test_*.py' -v
 
@@ -63,9 +71,13 @@ jobs:
         working-directory: apps/web
 
   docker-smoke:
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 supports Ubuntu 24.04, not the rolling 26.04 runner.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Stage synthetic registry (CI only)
         run: |
           mkdir -p config
@@ -77,6 +89,31 @@ jobs:
       - name: Wait for Console API, Boot Manager and Module Agent
         run: python3 scripts/doctor.py
       - run: python3 scripts/boot-smoke.py
+      - name: Verify actual Module Agent image can load the pinned local CAL schemas
+        run: |
+          docker compose exec -T module-agent python3 -c 'from calibration_contract import validator_for, REPORT, PROFILE; validator_for(REPORT).check_schema(REPORT); validator_for(PROFILE).check_schema(PROFILE)'
+      - name: Build and test separate RC lab alongside standard stack
+        run: |
+          export CONSOLE_RC_SHA="$(git rev-parse HEAD)"
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab config --quiet
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab up --build -d
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab exec -T api sh -ec 'test "$(id -u)" = 10001; stat -c "%u:%g %a" /app/data; test -w /app/data'
+          python3 scripts/rc_lab_smoke.py --seed-synthetic
+          python3 scripts/doctor.py
+          python3 scripts/check_visual_normal_boundary.py
+      - name: Install pinned Workspace browser test tooling (CI only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/workspace-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/workspace-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual integrated shared Workspace browser regression
+        run: VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/workspace-playwright/node_modules/playwright" node scripts/check_workspace_browser.mjs
+      - name: Report and stop RC lab only
+        if: always()
+        run: |
+          export CONSOLE_RC_SHA="$(git rev-parse HEAD)"
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab ps || true
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab logs --tail=50 || true
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab down || true
       - name: Report containers and clean up
         if: always()
         run: |

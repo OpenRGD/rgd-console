@@ -20,7 +20,9 @@ printf '%s\n' "$pin" > "$stage/visual-owner/COMMIT"
 # Optional, exact research checkout is consumed only during source preparation.
 # The resulting immutable JSON, not the new owner Python package, enters image.
 if [ -n "$research_owner" ]; then
-  python3 -I -B "$root/scripts/prepare_visual_rhythm_research.py" --owner "$research_owner" --out "$stage/apps/web/lab/rhythm-research.json"
+  for preset in natural minimal attentive expressive; do
+    python3 -I -B "$root/scripts/prepare_visual_rhythm_research.py" --owner "$research_owner" --preset "$preset" --out "$stage/apps/web/lab/rhythm-research-$preset.json"
+  done
 fi
 sudo docker build -f "$stage/labs/visual-simulation/Dockerfile" --label "org.opencontainers.image.revision=$revision" --label "org.openrgd.visual.owner.revision=$pin" -t "$image" "$stage"
 network=rgd-visual-simulation-lab-net

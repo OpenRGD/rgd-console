@@ -77,28 +77,33 @@ function compute(raw,res){
 }
 export function createSimulationHandler(){
  // Fixed build-time evidence only; no request parameters, worker, or file path.
- let research=null;
- const researchPath=resolve(labDir,'rhythm-research.json');
- try{
-  if(statSync(researchPath).size>MAX_OUTPUT)throw Error('Research bundle too large');
-  const raw=readFileSync(researchPath);
-  if(raw.length<1||raw.length>MAX_OUTPUT)throw Error('Research bundle size');
-  research=JSON.parse(raw.toString('utf8'));
-  if(research.owner_commit!=='94c482752bf1895c906ffe79ca789c051314f47d'||research.schema_version!=='console.visual.rhythm-research.v0.1-candidate'||
-     research.preview_only!==true||research.non_actuating!==true||research.source_authenticated!==false||
-     research.hardware_commands_sent!==false||research.physical_output_observed!==false||research.actuation_enabled!==false)
-   throw Error('Research bundle boundary');
- }catch(error){if(error?.code!=='ENOENT')throw error;}
+ const research=new Map();
+ for(const preset of ['natural','minimal','attentive','expressive']){
+  const researchPath=resolve(labDir,'rhythm-research-'+preset+'.json');
+  try{
+   if(statSync(researchPath).size>MAX_OUTPUT)throw Error('Research bundle too large');
+   const raw=readFileSync(researchPath);
+   if(raw.length<1||raw.length>MAX_OUTPUT)throw Error('Research bundle size');
+   const value=JSON.parse(raw.toString('utf8'));
+   if(value.owner_commit!=='5bc4e991c407fa248e6d3ec23900118d9b46f897'||value.schema_version!=='console.visual.rhythm-research.v0.2-candidate'||
+      value.profile?.profile_id!==preset||value.profile?.grants_authority!==false||
+      value.preview_only!==true||value.non_actuating!==true||value.source_authenticated!==false||
+      value.hardware_commands_sent!==false||value.physical_output_observed!==false||value.actuation_enabled!==false)
+    throw Error('Research bundle boundary');
+   research.set('/__visual_simulation/rhythm/'+preset,value);
+   if(preset==='natural')research.set('/__visual_simulation/rhythm',value);
+  }catch(error){if(error?.code!=='ENOENT')throw error;}
+ }
  let busy=false;
  return async function handle(req,res){
   const status=req.url==='/__visual_simulation/status';
   const simulate=req.url==='/__visual_simulation/run';
-  const rhythm=req.url==='/__visual_simulation/rhythm';
+  const rhythm=req.url==='/__visual_simulation/rhythm'||['natural','minimal','attentive','expressive'].some(p=>req.url==='/__visual_simulation/rhythm/'+p);
   if(!status&&!simulate&&!rhythm){json(res,404,{error:'not_found'});return;}
   if(req.method!==(simulate?'POST':'GET')){json(res,405,{error:'method'});return;}
   if(!allowed(req,simulate)){json(res,403,{error:'local_lab_only'});return;}
   if(status){json(res,200,STATUS);return;}
-  if(rhythm){if(research===null){json(res,404,{error:'research_not_built'});return;}json(res,200,research);return;}
+  if(rhythm){const value=research.get(req.url);if(!value){json(res,404,{error:'research_not_built'});return;}json(res,200,value);return;}
   if(busy){json(res,429,{error:'busy'});return;}
   busy=true;
   try{

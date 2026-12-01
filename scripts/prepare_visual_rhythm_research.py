@@ -97,16 +97,19 @@ def ornaments(row, contextual):
             "gaze_duration_ms": diag.get("gaze_track_duration_ms", 0) if contextual else 0}
 
 
-def scenario(key, frames, pack, classes):
-    DirectorRuntime, ExpressiveContinuity, ContextualRhythm = classes
+def scenario(key, frames, pack, classes, profile):
+    DirectorRuntime, ExpressiveContinuity, ProfiledRhythm = classes
     dense = densify(frames)
     args = {k: dense[0][k] for k in ("robot_id", "session_id", "producer_session_id")}
-    static, periodic, contextual = (cls(pack, **args) for cls in classes)
+    static, periodic = (cls(pack, **args) for cls in (DirectorRuntime, ExpressiveContinuity))
+    contextual = ProfiledRhythm(pack, profile=profile, **args)
     targets, by_bytes, rows = [], {}, []
     for f in dense:
         owner = static.tick(f)
         a, b = periodic.tick(f), contextual.tick(f)
         need(a["runtime"] == owner == b["runtime"], "Owner runtime parity failure")
+        need(b["profile"] == profile.record() and b["profile_digest"] == profile.digest(),
+             "Owner profile identity mismatch")
         for value in (owner, a, b):
             need(value["preview_only"] is True and value["non_actuating"] is True
                  and value["source_authenticated"] is False and value["hardware_commands_sent"] is False
@@ -126,28 +129,34 @@ def scenario(key, frames, pack, classes):
     return {"id": key, "targets": targets, "samples": rows}
 
 
-def generate(owner_root, pin):
+def generate(owner_root, pin, preset_name):
     sys.path.insert(0, str(owner_root / "src"))
     from rgd_visual.director_runtime import DirectorRuntime
     from rgd_visual.expressive_continuity import ExpressiveContinuity
-    from rgd_visual.contextual_rhythm import ContextualRhythm
+    from rgd_visual.contextual_rhythm import ProfiledRhythm
+    from rgd_visual.rhythm_profiles import preset
+    profile = preset(preset_name)
     from rgd_visual.expression_packs import load_pack
     pack = load_pack(owner_root / "packs/eyes/core-v0.1.json")
     original = json.loads((owner_root / "examples/expressions/director-runtime.synthetic.json").read_bytes())
     # One owner trace with and without explicit social requests; a second
     # designed idle/gaze trace exposes a full periodic blink and breathing.
     clean = [{**deepcopy(f), "gesture_request": None} for f in original]
-    classes = DirectorRuntime, ExpressiveContinuity, ContextualRhythm
-    scenarios = [scenario("turn", clean, pack, classes),
-                 scenario("social", original, pack, classes),
-                 scenario("idle-gaze", idle_scenario(original[0]), pack, classes)]
-    need(any(r["contextual"]["blink_kind"] == "contextual" for r in scenarios[0]["samples"]),
-         "No contextual blink in comparison")
-    need(any(r["contextual"]["micro"] > 0 for r in scenarios[0]["samples"]), "No micro pulse")
-    need(any(r["contextual"]["breath"] > 0 for r in scenarios[2]["samples"]), "No visual breath")
+    classes = DirectorRuntime, ExpressiveContinuity, ProfiledRhythm
+    scenarios = [scenario("turn", clean, pack, classes, profile),
+                 scenario("social", original, pack, classes, profile),
+                 scenario("idle-gaze", idle_scenario(original[0]), pack, classes, profile)]
+    p = profile.parameters
+    need(any(r["contextual"]["blink_kind"] == "contextual" for r in scenarios[0]["samples"])
+         == p.contextual_blink, "Contextual blink profile mismatch")
+    need(any(r["contextual"]["micro"] > 0 for r in scenarios[0]["samples"]) ==
+         (p.micro_intensity_pct > 0), "Micro pulse profile mismatch")
+    need(any(r["contextual"]["breath"] > 0 for r in scenarios[2]["samples"]) ==
+         (p.breath_intensity_pct > 0), "Visual breath profile mismatch")
     need(any(r["periodic"]["blink"] > 0 for r in scenarios[2]["samples"]), "No periodic blink")
-    return {"schema_version": "console.visual.rhythm-research.v0.1-candidate",
+    return {"schema_version": "console.visual.rhythm-research.v0.2-candidate",
             "owner_commit": pin["commit"], "robot_id": ROBOT, "nominal_sample_ms": SAMPLE_MS,
+            "profile": profile.record(), "profile_digest": profile.digest(),
             "preview_only": True, "non_actuating": True, "source_authenticated": False,
             "hardware_commands_sent": False, "physical_output_observed": False,
             "actuation_enabled": False, "scenarios": scenarios}
@@ -157,18 +166,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--preset", choices=("minimal", "natural", "attentive", "expressive"), default="natural")
     args = parser.parse_args()
     pin = json.loads(PIN_FILE.read_bytes())
     need(pin["status"] == "offline_research_only" and pin["physical_authority"] is False
          and pin["live_ingress"] is False and pin["installable"] is False, "Research pin boundary")
     with TemporaryDirectory(prefix="visual-rhythm-source-") as tmp:
         materialize(args.owner.resolve(strict=True), pin, Path(tmp))
-        value = generate(Path(tmp), pin)
+        value = generate(Path(tmp), pin, args.preset)
     raw = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
     need(0 < len(raw) <= MAX_BYTES, "Research dataset too large")
     with args.out.open("xb") as file:
         file.write(raw)
-    print(json.dumps({"owner": pin["commit"], "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
+    print(json.dumps({"owner": pin["commit"], "profile": args.preset, "profile_digest": value["profile_digest"],
+                      "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
                       "scenarios": {s["id"]: len(s["samples"]) for s in value["scenarios"]},
                       "owner_runtime_parity": True, "physical_authority": False}))
 

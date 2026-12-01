@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: OpenRGD/rgd-visual-feedback
-          ref: 94c482752bf1895c906ffe79ca789c051314f47d
+          ref: 5bc4e991c407fa248e6d3ec23900118d9b46f897
           path: _interop/visual-rhythm
           persist-credentials: false
       - uses: actions/setup-node@v4

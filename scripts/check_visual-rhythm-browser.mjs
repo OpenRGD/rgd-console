@@ -10,7 +10,7 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
  page.setDefaultTimeout(20000);
  const api=[],sockets=[],research=[];
- page.on('request',req=>{const p=new URL(req.url()).pathname;if(p.startsWith('/api/'))api.push(p);if(p.endsWith('/rhythm'))research.push(req.method());});
+ page.on('request',req=>{const p=new URL(req.url()).pathname;if(p.startsWith('/api/'))api.push(p);if(p.startsWith('/__visual_simulation/rhythm'))research.push(req.method());});
  page.on('websocket',ws=>sockets.push(ws.url()));
  await page.goto('http://127.0.0.1:3111/visual-effects');
  await page.getByRole('tab',{name:'4 · Ritmo',exact:true}).click();
@@ -53,6 +53,25 @@ try{
  await lab.getByRole('button',{name:'Frame successivo',exact:true}).click();assert.equal(await range.inputValue(),'1');
  await page.setViewportSize({width:390,height:844});await lab.getByLabel('Modalità confronto').selectOption('all');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile research overflow');
- assert.deepEqual(research,['GET']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
- console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true}));
+ // Named presets preserve the scenario and exact time; Natural is a fixed reference.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const fixedTime=await lab.getByTestId('rhythm-time').textContent();
+ const presetButtons=lab.getByRole('group',{name:'Profili espressivi'}).getByRole('button');
+ assert.equal(await presetButtons.count(),4);
+ const changed=page.waitForResponse(r=>r.url().endsWith('/rhythm/minimal'));
+ await lab.getByRole('button',{name:/^Minimal/}).click();
+ assert.equal((await changed).status(),200);
+ await lab.getByText('Profilo calcolato: Minimal',{exact:true}).waitFor();
+ assert.equal(await lab.getByTestId('rhythm-time').textContent(),fixedTime);
+ assert.equal(await lab.getByLabel('Scenario ritmo').inputValue(),'idle-gaze');
+ assert.ok(await lab.getByTestId('rhythm-reference').isVisible());
+ assert.ok(await lab.getByTestId('rhythm-contextual').isVisible());
+ assert.equal(await lab.getByTestId('rhythm-static').count(),0);
+ await lab.getByText('Avanzate · parametri effettivi',{exact:true}).click();
+ assert.ok(await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).isVisible());
+ const download=page.waitForEvent('download');
+ await lab.getByRole('button',{name:'Esporta profilo JSON',exact:true}).click();
+ assert.equal((await download).suggestedFilename(),'visual-rhythm-minimal.json');
+ assert.deepEqual(research,['GET','GET']);assert.deepEqual(api,[]);assert.deepEqual(sockets,[]);
+ console.log(JSON.stringify({actualBrowser:true,threeModes:true,staticRenderer:true,seekStepPlayback:true,pauseOnHide:true,reducedMotion:true,mobile:true,noApiOrSocket:true,profileSelection:true,sameTimeReference:true,profileExport:true}));
 }finally{await browser.close();}

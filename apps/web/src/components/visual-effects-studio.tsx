@@ -17,6 +17,7 @@ import { VisualSequenceAuthor } from './visual-sequence-author';
 import type { SimulationRun } from '@/lib/visual-simulation-client';
 import type { GalleryAction } from '@/lib/visual-learning';
 import { VisualExpressionGallery } from './visual-expression-gallery';
+import { VisualRhythmResearch } from './visual-rhythm-research';
 import { createEmptyDraft,validCompleteDraft,validKey,type StudioProfile,type Zone,type LightEffect,type LightTarget,type EyeTarget,type Target } from '@/lib/visual-studio-profile';
 import { validPreviewRobot,parseVisualJson } from '@/lib/visual-json';
 import { VisualStatusPreview } from './visual-status-preview';
@@ -39,7 +40,7 @@ const WORKSPACE_TABS=[
   {id:'catalog',label:'Catalogo',description:'Consulta snapshot e revisioni delle espressioni.'},
   {id:'diagnostics',label:'Diagnostica',description:'Ispeziona composizioni e report senza comandi hardware.'},
 ] as const;
-const LAB_TABS=[{id:'edit',label:'1 · Costruisci'},{id:'result',label:'2 · Riproduci'},{id:'explore',label:'3 · Esplora'}] as const;
+const LAB_TABS=[{id:'edit',label:'1 · Costruisci'},{id:'result',label:'2 · Riproduci'},{id:'explore',label:'3 · Esplora'},{id:'rhythm',label:'4 · Ritmo'}] as const;
 const DIAGNOSTIC_TABS=[{id:'composition',label:'Composizione'},{id:'status',label:'Report dispositivi'}] as const;
 type WorkspaceTab=typeof WORKSPACE_TABS[number]['id'];
 type LabTab=typeof LAB_TABS[number]['id'];
@@ -125,6 +126,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
   const [simulation,setSimulation]=useState<SimulationRun|null>(null);
   const [tab,setTab]=useState<WorkspaceTab>('lab');
   const [labTab,setLabTab]=useState<LabTab>('edit');
+  const researchEnabled=!native&&process.env.NEXT_PUBLIC_RGD_VISUAL_LAB==='1';
   const [galleryAction,setGalleryAction]=useState<GalleryAction|null>(null);
   const [diagnosticTab,setDiagnosticTab]=useState<DiagnosticTab>('composition');
   function focusTab(prefix:string,id:string){
@@ -360,7 +362,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
 
       <StudioPanel prefix="studio" id="lab" active={tab==='lab'}>
         <div className="mb-4 rounded-xl border border-line bg-[#0d1721] p-2">
-          <StudioTabs prefix="lab" label="Fasi del laboratorio" items={LAB_TABS} value={labTab} onChange={selectLabTab}/>
+          <StudioTabs prefix="lab" label="Fasi del laboratorio" items={researchEnabled?LAB_TABS:LAB_TABS.filter(item=>item.id!=='rhythm')} value={labTab} onChange={selectLabTab}/>
         </div>
         <StudioPanel prefix="lab" id="edit" active={labTab==='edit'}>
           <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}
@@ -373,6 +375,9 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
         <StudioPanel prefix="lab" id="explore" active={labTab==='explore'}>
           <VisualExpressionGallery onAction={useGalleryAction}/>
         </StudioPanel>
+        {researchEnabled&&<StudioPanel prefix="lab" id="rhythm" active={labTab==='rhythm'}>
+          <VisualRhythmResearch visible={tab==='lab'&&labTab==='rhythm'}/>
+        </StudioPanel>}
       </StudioPanel>
 
       <StudioPanel prefix="studio" id="scenes" active={tab==='scenes'}>

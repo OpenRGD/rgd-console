@@ -13,6 +13,7 @@ import type { ConsoleEvent, ConsoleStatus, ImportedModel, ModuleManifest, RobotR
 import { useConsole } from '@/hooks/use-console';
 import { ModelSummary } from './onboarding';
 import { BodyEncoderPanel } from './body-encoder-panel';
+import { HistoricalComparisonPanel } from './historical-comparison-panel';
 import { describeNominalRpy } from '@/lib/model-metadata';
 import { ModuleManager } from './module-manager';
 import { EmptyState, EventTimeline, measurementText, MetricTile, Panel, Pill, SectionHeading, SourceBadge, StateBlock, useNow } from './ui';
@@ -129,7 +130,7 @@ export function Electronics({ robot, snapshot, history }: ConsoleData) {
 
 export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
   const now=useNow();
-  const {selectedRobot,selectedModel,modelStatus}=useConsole();
+  const {selectedRobot,selectedModel,modelStatus,workspaceScope}=useConsole();
   const model=selectedRobot?.id===robot.id?selectedModel:null;
   const [selectedJoint,setSelectedJoint]=useState<string|null>(null);
   const error=modelStatus==='unavailable';
@@ -145,6 +146,7 @@ export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
       </Panel>
     </div>
     <div className="mt-5"><BodyEncoderPanel model={model} snapshot={snapshot} robotId={robot.id} physicalRobot={robot.kind==='physical'} connected={streamStatus==='live'} now={now} selectedJoint={joint?.id??null}/></div>
+    <div className="mt-6"><HistoricalComparisonPanel robot={selectedRobot?.id===robot.id?selectedRobot:null} model={model} status={modelStatus} workspaceScope={workspaceScope}/></div>
     {model && <div className="mt-6"><ModelSummary model={model} /></div>}
     {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">{robot.rgd_model_id?'Il modello associato è in caricamento o non disponibile.':'Il robot selezionato non ha ancora un profilo RGD associato.'} Apri <Link className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</Link> per consultare il registro.</div>}
   </>;

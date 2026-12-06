@@ -255,6 +255,17 @@
           "blob": "3d92e074e71593bf6db0a735394c628ea131668d"
         }
       ]
+    },
+    "evol_comparison": {
+      "repository": "OpenRGD/openrgd",
+      "commit": "f7788983d1f20320b5e1d2dea353e1acb75099b1",
+      "artifacts": [
+        {
+          "path": "contracts/evolution/v0.2.0/schemas/console-comparison.schema.json",
+          "blob": "2ebe9c11938c946e259863968572750b161e3d51",
+          "local_copy": "apps/web/src/fixtures/evol-console-comparison.v01.schema.json"
+        }
+      ]
     }
   },
   "local_contracts": [
@@ -331,6 +342,13 @@
       "owners": [],
       "scope": "declared_robot_report",
       "owner_runtime_pin": null
+    },
+    "evolution": {
+      "mode": "local_detached_read_only_comparison_candidate",
+      "owners": [
+        "evol_comparison"
+      ],
+      "scope": "selected_workspace_archive_digest_explicit_review"
     }
   },
   "boundaries": {

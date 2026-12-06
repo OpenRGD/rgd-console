@@ -47,7 +47,10 @@ jobs:
           test "$(git -C .upstream/manager rev-parse HEAD)" = acd89eb774e0223ce82df487902918bf9f06294b
           test "$(git -C .upstream/registry_legacy rev-parse HEAD)" = 0268b3748042d04fd3561553616388368881e04a
           test "$(git -C .upstream/registry_preview rev-parse HEAD)" = 30e01acb9346ec8fe754607346fcf757d86eed39
-          # Preserve the reviewed isolated predecessor, then check the integrated C.3 delta.
+          # Verify the reviewed historical increments at their immutable commits.
+          # Later UI/Director work may advance HEAD, without changing these proofs.
+          git merge-base --is-ancestor 50c664d20b069777967ceec183b612bad9b54f54 HEAD
+          git diff --exit-code 50c664d20b069777967ceec183b612bad9b54f54 HEAD -- release/consumer-contracts.v0.1.json apps/web/src/lib/consumer-contract-pins.ts scripts/check_consumer_contracts.py
           git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 f6b16c204c0e4275ce2c0f096f39886e1cb3022e -- services/api services/module-agent apps/web compose.yml docker-compose.yml compose.rc-lab.yml deploy config
           git diff --exit-code f6b16c204c0e4275ce2c0f096f39886e1cb3022e HEAD -- services/manager-client scripts/manager_abi_interop.py docs/MANAGER-CONSUMER-01.md
           git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD -- services/api services/module-agent compose.yml docker-compose.yml compose.rc-lab.yml deploy config
@@ -93,7 +96,8 @@ jobs:
               "scripts/consumer-contracts.test.mjs",
               "scripts/test_consumer_contracts.py",
           }
-          changed = set(subprocess.check_output(["git", "diff", "--name-only", manager, "HEAD"], text=True).splitlines())
+          c3 = "50c664d20b069777967ceec183b612bad9b54f54"
+          changed = set(subprocess.check_output(["git", "diff", "--name-only", manager, c3], text=True).splitlines())
           if changed != c3_expected:
               raise SystemExit(f"Unexpected integrated C.3 delta: {sorted(changed ^ c3_expected)}")
           PY

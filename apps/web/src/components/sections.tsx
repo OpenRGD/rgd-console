@@ -15,6 +15,7 @@ import { ModelSummary } from './onboarding';
 import { BodyEncoderPanel } from './body-encoder-panel';
 import { describeNominalRpy } from '@/lib/model-metadata';
 import { ModuleManager } from './module-manager';
+import { OperatorWorkbench } from './operator-workbench';
 import { EmptyState, EventTimeline, measurementText, MetricTile, Panel, Pill, SectionHeading, SourceBadge, StateBlock, useNow } from './ui';
 
 const BodyViewport = dynamic(() => import('./body-viewport'), { ssr: false, loading: () => <div className="h-[370px] animate-pulse rounded-xl bg-elevated" /> });
@@ -67,11 +68,8 @@ export function Overview({ robot, snapshot, events, modules, status, streamStatu
   const snapshotFresh = !!snapshot?.received_at && now - new Date(snapshot.received_at).getTime() < 5000 && now - new Date(snapshot.received_at).getTime() > -10000;
   const displayedConnection = snapshot?.connection_state === 'connected' && (!snapshotFresh || streamStatus !== 'live') ? 'stale' : (snapshot?.connection_state ?? 'unknown');
   return <>
-    <SectionHeading overline="01 / COMMAND CENTER" title={`Bentornato in ${robot.name}`} description="Uno sguardo al corpo, ai servizi e al flusso degli eventi. I dati fisici sono mostrati soltanto quando realmente disponibili." extra={<SourceBadge kind={robot.kind} />} />
-    <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#18313b] via-[#11232c] to-[#0e1923] px-6 py-7 sm:px-8">
-      <div className="pointer-events-none absolute -right-12 -top-28 h-80 w-80 rounded-full bg-mint/5 blur-3xl" />
-      <div className="relative flex flex-wrap items-center justify-between gap-5"><div><div className="eyebrow text-mint/80">ACTIVE ROBOT CONTEXT</div><h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-50">{robot.name}</h2><p className="mt-1 text-sm text-slate-300">{robot.model} · {robot.manufacturer}</p><p className="mono mt-4 text-xs text-muted">ID {robot.id}</p></div><div className="rounded-xl border border-mint/20 bg-[#0b1d24]/70 px-5 py-4 text-right"><div className="text-[11px] uppercase tracking-widest text-muted">System boundary</div><div className="mt-2 flex items-center justify-end gap-2 font-semibold text-mint"><ShieldCheck size={18} /> CONTROL DISABLED</div><div className="mt-1 text-xs text-muted">Motori: nessun comando esposto</div></div></div>
-    </div>
+    <SectionHeading overline="01 / COMMAND CENTER" title={robot.name} description="Accedi alle attività del robot, controlla il modello e il software disponibile. I dati fisici sono mostrati solo quando realmente disponibili." extra={<SourceBadge kind={robot.kind} />} />
+    <OperatorWorkbench />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StateBlock title="Connessione" value={displayedConnection} hint={isSim ? 'Adapter virtuale esplicito' : 'Nessun feed fisico collegato'} icon={<RadioTower size={18} />} />
       <StateBlock title="Runtime" value={snapshot?.runtime_state ?? 'unknown'} hint={isSim ? 'Non è Somatic Runtime' : 'Somatic Runtime non integrato'} icon={<Cpu size={18} />} />

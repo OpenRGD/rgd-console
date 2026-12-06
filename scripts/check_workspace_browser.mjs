@@ -29,7 +29,10 @@ try{
  function statusModel(robot,status){return status==='ready'?robot.rgd_model_id:'';}
  await page.goto(base+'/overview?robot='+a.id);await scope(a);
  const originalDigest=await badge().getAttribute('data-source-sha256');assert.match(originalDigest,/^sha256:[a-f0-9]{64}$/);
- await page.getByRole('link',{name:'Body',exact:true}).click();await page.waitForURL('**/body');await scope(a);
+ // Real task navigation uses the selected imported model and the real local Registry.
+ const workbench=page.getByTestId('operator-workbench');
+ await workbench.waitFor();
+ await page.getByTestId('workbench-model').getByRole('link',{name:'Esamina il modello',exact:true}).click();await page.waitForURL('**/body');await scope(a);
  await page.getByRole('link',{name:'Apri Robot Live'}).click();await page.waitForURL('**/live');await scope(a);
  assert.equal(await badge().getAttribute('data-source-sha256'),originalDigest);
  await page.getByRole('link',{name:'Torna alla Console'}).click();await page.waitForURL('**/overview');await scope(a);
@@ -46,6 +49,7 @@ try{
  await page.locator('#robot-selector').selectOption(a.id);await scope(a);
  const noModel=rows.find(r=>!r.rgd_model_id);assert.ok(noModel);
  await page.locator('#robot-selector').selectOption(noModel.id);await scope(noModel,'none');
+ await page.getByTestId('workbench-model').getByRole('link',{name:'Gestisci modello',exact:true}).waitFor();
  // Simulate delayed model response and an invalid cross-model response at the browser boundary.
  let release, started;const startedPromise=new Promise(r=>{started=r;});const held=new Promise(r=>{release=r;});
  await page.route('**/api/v1/robots/'+a.id+'/model',async route=>{const response=await route.fetch();started();await held;await route.fulfill({response}).catch(()=>{});});

@@ -4,8 +4,7 @@ import { Canvas,useFrame,useThree,type ThreeEvent } from '@react-three/fiber';
 import { Component,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode } from 'react';
 import { PerspectiveCamera,Quaternion,Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { ImportedModel } from '@/lib/contracts';
-import { nominalBody,fitNominalBody,toDisplay,type Vec3 } from '@/lib/body-kinematics';
+import { nominalBody,fitNominalBody,toDisplay,type Vec3,type NominalInput } from '@/lib/body-kinematics';
 import { BODY_FOV_DEG,BODY_VIEWS,bodyCameraFit,type BodyView } from '@/lib/body-camera';
 
 const CAMERA={position:[3,-3,2] as Vec3,fov:BODY_FOV_DEG,near:.01,far:2000,up:[0,0,1] as Vec3};
@@ -88,7 +87,7 @@ function ProjectedLabels({links,nodes,enabled}:{links:DisplayLink[];nodes:Map<st
  });
  return null;
 }
-export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{model:ImportedModel|null;selectedJoint?:string|null;onSelectJoint?:(joint:string|null)=>void}){
+export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{model:(NominalInput & {model_id?:string})|null;selectedJoint?:string|null;onSelectJoint?:(joint:string|null)=>void}){
  const body=useMemo(()=>nominalBody(model),[model]),fit=useMemo(()=>fitNominalBody(body),[body]);
  const [request,setRequest]=useState<ViewRequest>({view:'isometric',sequence:0});
  const [showLabels,setShowLabels]=useState(false);

@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  ...(process.env.RGD_VISUAL_LAB_BUILD === '1' ? {} : { output: 'standalone' }),
   poweredByHeader: false,
   reactStrictMode: true,
 };

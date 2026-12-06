@@ -1,0 +1,67 @@
+name: CAL-CONSOLE-021D4C actual versioned consumer
+on:
+  pull_request:
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
+      - 'services/module-agent/calibration*'
+      - 'services/module-agent/server.py'
+      - 'services/api/src/**'
+      - 'contracts/console/v1/calibration-inspection*.json'
+      - 'apps/web/src/components/calibration-inspector.tsx'
+      - 'scripts/test_cal_versioned_integration.py'
+      - '.github/workflows/cal-console-021d4c.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-versioned-cal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-modules
+          ref: 0268b3748042d04fd3561553616388368881e04a
+          path: _d4c/registry
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-calibration
+          ref: 292d42aab5e04392b736693233811734bffb603e
+          path: _d4c/accepted
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-calibration
+          ref: d4ead1d0907530c210a4350027521ceb87377fbb
+          path: _d4c/owner
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dba4e7d7ed4bcef4f57d8a1510dbaad0f9a96fb9
+          path: _d4c/previous-console
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup toolchain install 1.90.0 --profile minimal
+      - run: python -m pip install 'jsonschema[format]==4.23.0'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner cal_candidate _d4c/accepted --owner cal_replay _d4c/owner --owner registry_legacy _d4c/registry
+      - name: Exact report schema compatibility
+        run: |
+          cmp _d4c/accepted/contracts/passive-report.v0.2.schema.json services/module-agent/calibration-contracts/passive-report.v0.2.schema.json
+          cmp _d4c/accepted/contracts/calibration-profile.v0.1.schema.json services/module-agent/calibration-contracts/calibration-profile.v0.1.schema.json
+      - name: Build actual Console API
+        run: cargo build --manifest-path services/api/Cargo.toml
+      - name: Private two-version Registry install and actual API/Agent conformance
+        env:
+          RUSTUP_TOOLCHAIN: '1.90.0'
+        run: |
+          python -B scripts/test_cal_versioned_integration.py --registry _d4c/registry --accepted _d4c/accepted --owner _d4c/owner --old-console _d4c/previous-console --api services/api/target/debug/openrgd-console-api

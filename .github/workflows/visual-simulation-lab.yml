@@ -1,0 +1,77 @@
+name: DIRECTOR-0.2C isolated simulation lab
+on:
+  pull_request:
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/**'
+      - 'labs/visual-simulation/**'
+      - 'scripts/*visual-simulation*'
+      - 'scripts/*visual-rhythm*'
+      - 'scripts/prepare_visual_rhythm_research.py'
+      - 'release/visual-rhythm-research-pin.json'
+      - '.github/workflows/visual-simulation-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-http:
+    runs-on: ubuntu-24.04 # pinned for the CI-only Playwright browser toolchain
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-visual-feedback
+          ref: 1cd2d4ba5b86dba428a89e18b1e31317db82cc6b
+          path: _interop/visual
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/rgd-visual-feedback
+          ref: 5bc4e991c407fa248e6d3ec23900118d9b46f897
+          path: _interop/visual-rhythm
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify shared consumer contract lock against owner checkout
+        run: python3 scripts/check_consumer_contracts.py --owner visual_director _interop/visual
+      - name: Build and start actual isolated lab from exact Git trees
+        run: bash scripts/visual-simulation-lab.sh _interop/visual _interop/visual-rhythm
+      - name: Wait for lab
+        run: |
+          for i in $(seq 1 60); do
+            if curl --connect-timeout 1 --max-time 2 --fail --silent -H 'X-OpenRGD-Visual-Lab: 1' http://127.0.0.1:3111/__visual_simulation/status >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Actual HTTP synthetic authoring roundtrip and negative guards
+        run: node --experimental-strip-types scripts/check_visual-simulation-http.mjs
+      - name: Check fixed rhythm research endpoint and exact owner projection
+        run: node --experimental-strip-types scripts/check_visual-rhythm-http.mjs
+      - name: Verify isolation configuration
+        run: |
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' rgd-visual-simulation-lab)" = true
+          test "$(docker inspect --format '{{.Config.User}}' rgd-visual-simulation-lab)" = node
+          test "$(docker network inspect --format '{{.Driver}}' rgd-visual-simulation-lab-net)" = bridge
+          docker network inspect rgd-visual-simulation-lab-net | python3 -c 'import json,sys; n=json.load(sys.stdin)[0]; assert len(n["Containers"]) == 1; assert next(iter(n["Containers"].values()))["Name"] == "rgd-visual-simulation-lab"; assert n["Options"]["com.docker.network.bridge.host_binding_ipv4"] == "127.0.0.1"'
+          docker inspect rgd-visual-simulation-lab | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; assert not any(m["Type"] in ("bind","volume") for m in c["Mounts"]); assert not c["HostConfig"]["Privileged"]; assert not c["HostConfig"].get("Devices"); assert c["HostConfig"]["PortBindings"]["3000/tcp"] == [{"HostIp":"127.0.0.1","HostPort":"3111"}]'
+      - name: Install pinned browser test tooling (CI only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/visual-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/visual-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser regression for uniform states and stale traces
+        run: |
+          VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-playwright/node_modules/playwright" node scripts/check_visual-simulation-browser.mjs
+          VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-playwright/node_modules/playwright" node scripts/check_visual-rhythm-browser.mjs
+      - name: Lab logs and cleanup
+        if: always()
+        run: |
+          docker ps -a --filter name=rgd-visual-simulation-lab || true
+          docker logs --tail 80 rgd-visual-simulation-lab || true
+          curl --connect-timeout 1 --max-time 2 -sS -H 'X-OpenRGD-Visual-Lab: 1' http://127.0.0.1:3111/__visual_simulation/status || true
+          docker rm -f rgd-visual-simulation-lab || true
+          docker network rm rgd-visual-simulation-lab-net || true

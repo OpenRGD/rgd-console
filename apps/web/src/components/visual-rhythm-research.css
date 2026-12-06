@@ -1,0 +1,29 @@
+/* C.4C.4 research-only layout. No rendering animation or policy changes. */
+.ve-rhythm-research { min-width: 0; }
+.ve-rhythm-research fieldset { min-inline-size: 0; }
+.ve-rhythm-research button:focus-visible,
+.ve-rhythm-research summary:focus-visible,
+.ve-rhythm-research input:focus-visible,
+.ve-rhythm-research select:focus-visible,
+.ve-rhythm-research label:focus-within { outline: 2px solid #6ee7b7; outline-offset: 3px; }
+.ve-rhythm-research .ve-rhythm-primary { background: #13382f; border-color: #3a997f; color: #b7ffe5; font-weight: 600; }
+.ve-rhythm-chip { background: #102b25; border: 1px solid #285549; border-radius: 8px; padding: 6px 10px; }
+.ve-rhythm-empty { background: radial-gradient(ellipse at center,#182a37,#0e1720); }
+.ve-rhythm-empty-eyes { display:flex; justify-content:center; gap:16px; }
+.ve-rhythm-empty-eyes span { width:68px; height:36px; border:2px solid #456374; border-radius: 50%; background:#1b3444; }
+.ve-rhythm-stage > section { background:#0b141f; min-width:0; }
+.ve-rhythm-outputs { display:grid; gap:8px; }
+.ve-rhythm-outputs .ve-expressive-pair { padding:8px; gap:8px; border-radius:12px; }
+.ve-rhythm-outputs .ve-expressive-screen { border-width:2px; border-radius:10px; }
+.ve-rhythm-outputs .ve-expressive-screen-tag { display:none; }
+.ve-rhythm-ring-strip { display:flex; align-items:center; flex-wrap:wrap; gap:6px; border:1px solid #263748; padding:6px 9px; border-radius:9px; }
+.ve-rhythm-ring-strip > div,.ve-rhythm-ring-strip > p { margin:0; }
+.ve-rhythm-ring-strip > div:nth-child(2) { flex-shrink:0; }
+.ve-rhythm-ring-strip > p:last-child { margin-left:auto; }
+.ve-rhythm-research input[type=range] { min-height:24px; }
+.ve-rhythm-research details > summary { min-height:24px; padding-block:4px; }
+@media (max-width:640px) {
+ .ve-rhythm-research button { min-height:40px; }
+ .ve-rhythm-ring-strip > p:last-child { flex-basis:100%; text-align:left; }
+ .ve-rhythm-outputs .ve-expressive-pair { padding:5px; gap:5px; }
+}

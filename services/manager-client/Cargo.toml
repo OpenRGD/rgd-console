@@ -1,0 +1,13 @@
+[package]
+name = "openrgd-console-manager-client"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+jsonschema = { version = "=0.33.0", default-features = false }
+serde = "=1.0.228"
+serde_json = "=1.0.145"
+sha2 = "=0.10.9"
+tokio = { version = "=1.48.0", features = ["net", "io-util", "time", "rt", "macros"] }

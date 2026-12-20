@@ -49,7 +49,7 @@ function rpc(c:Config,method:RpcMethod,params:object):Promise<RpcReply>{
  const hash='sha256:'+createHash('sha256').update(request).digest('hex');
  return new Promise((resolve,reject)=>{
   // Reuse the compiled, schema-validating Rust client, never execute a browser-supplied path, method or command.
-  const child=execFile(c.bin,[c.socket,String(c.uid)],{encoding:'utf8',timeout:6500,killSignal:'SIGKILL',maxBuffer:70_000,env:{PATH:'/usr/bin:/bin',LANG:'C'}},(err,stdout)=>{
+  const child=execFile(c.bin,[c.socket,String(c.uid)],{encoding:'utf8',timeout:6500,killSignal:'SIGKILL',maxBuffer:70_000,env:{PATH:'/usr/bin:/bin',LANG:'C',NODE_ENV:'production'}},(err,stdout)=>{
    try{
     const reply=JSON.parse(stdout);
     if(reply.request_id!==id||reply.method!==method||reply.request_sha256!==hash||reply.grants_authority!==false||!exact(reply.service_instance_id??'',hex32,32))

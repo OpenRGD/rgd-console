@@ -22,7 +22,7 @@ const exact=(v:string,re:RegExp,max:number)=>v.length<=max&&!/[\r\n]/.test(v)&&r
 function config():Config{
  const bin=process.env.CONSOLE_MANAGER_CLIENT??'',socket=process.env.CONSOLE_MANAGER_SOCKET??'',origin=process.env.CONSOLE_MANAGER_ORIGIN??'';
  const uid=process.getuid?.();
- if(process.env.CONSOLE_MANAGER_BRIDGE!=='local-readonly-v1'||!uid||!isAbsolute(bin)||basename(bin)!=='openrgd-console-manager-client'||!isAbsolute(socket)||!/^(http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4})$/.test(origin)||Number(origin.split(':').at(-1))>65535)
+ if(process.env.CONSOLE_MANAGER_BRIDGE!=='local-readonly-v1'||!uid||!isAbsolute(bin)||basename(bin)!=='openrgd-console-manager-client'||!isAbsolute(socket)||!/^(http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4})$/.test(origin)||Number(origin.split(':').at(-1))>65535||process.env.HOSTNAME!=='127.0.0.1'||process.env.PORT!==origin.split(':').at(-1))
   throw new Rejected('CONFIGURATION',503);
  return {bin,socket,uid,origin};
 }

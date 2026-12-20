@@ -1,7 +1,7 @@
 name: EXT-01C.5B.1 Rust-Python manager consumer
 on:
   pull_request:
-    paths: ['services/manager-client/**', 'scripts/manager_abi_interop.py', 'docs/MANAGER-CONSUMER-01.md', 'release/consumer-contracts.v0.1.json', 'scripts/check_consumer_contracts.py', '.github/workflows/manager-consumer.yml']
+    paths: ['services/manager-client/**', 'scripts/manager_abi_interop.py', 'docs/MANAGER-CONSUMER-01.md', 'release/consumer-contracts.v0.1.json', 'scripts/check_consumer_contracts.py', '.github/workflows/manager-consumer.yml', 'apps/web/app/manager-api/**', 'apps/web/src/lib/manager-bridge*.ts', 'apps/web/src/components/autonomous-module-manager.tsx', 'apps/web/src/components/module-manager.tsx', 'scripts/manager_bridge_interop.py', 'scripts/check_manager_bridge_browser.mjs', 'scripts/manager-bridge.test.mjs', 'docs/CONSOLE-028A1-AUTONOMOUS-MANAGER.md']
 permissions:
   contents: read
 jobs:
@@ -122,6 +122,19 @@ jobs:
           cargo test --locked --manifest-path services/manager-client/Cargo.toml
           cargo build --locked --manifest-path services/manager-client/Cargo.toml
           git diff --exit-code -- services/manager-client/Cargo.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build native Console and install browser qualification dependencies
+        run: |
+          cd apps/web
+          npm install --no-audit --no-fund
+          npm run build
+          mkdir -p .next/standalone/.next
+          cp -a .next/static .next/standalone/.next/static
+          cd ../..
+          npm install --prefix "$RUNNER_TEMP/manager-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/manager-playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real Python Manager and Rust consumer interoperability
         run: |
           core="$PWD/.upstream/core/contracts"
@@ -131,3 +144,5 @@ jobs:
           export PYTHONPATH="$manager/src:$manager/tests:$old:$registry:$registry/tests:$registry/tests_trust:$registry/tests_ledger:$registry/tests_admission:$core/module-publication/v0.1.0:$core/publication-trust/v0.1.0:$core/release-ledger/v0.1.0:$core/build-provenance/v0.1.0:$core/release-admission/v0.1.0:$core/module-planning/v0.1.0:$core/manager-service/v0.1.0"
           export RGD_RUST_CLIENT="$PWD/services/manager-client/target/debug/openrgd-console-manager-client"
           python scripts/manager_abi_interop.py
+          export MANAGER_PLAYWRIGHT_MODULE="$RUNNER_TEMP/manager-playwright/node_modules/playwright"
+          python scripts/manager_bridge_interop.py

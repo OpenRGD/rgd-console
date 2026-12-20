@@ -16,7 +16,7 @@ export const LABEL:Record<string,string>={
  unknown:'Sconosciuto',absent:'Non installato',source_only:'Solo sorgente',present:'Installato',verified_local:'Integrità locale verificata',mismatch:'Integrità non valida',disabled:'Disabilitato',enabled:'Abilitato',not_applicable:'Non applicabile',stopped:'Fermo',starting:'Avvio',running:'In esecuzione',stopping:'Arresto',failed:'Errore',LEGACY_CANDIDATE:'Candidato legacy',RESERVED_CANDIDATE:'Candidato riservato',WITHDRAWN:'Ritirato',REVOKED:'Revocato',QUEUED:'In coda',RUNNING:'In esecuzione',SUCCEEDED:'Completato',FAILED:'Fallito',INTERRUPTED:'Interrotto',RECOVERY_REQUIRED:'Ripristino richiesto',CANCELLED:'Annullato',NOT_ESTABLISHED:'Non accertato'
 };
 export const label=(value:string)=>Object.prototype.hasOwnProperty.call(LABEL,value)?LABEL[value]:value;
-export const bridgeMessage=(code:string)=>({
+const MESSAGES:Record<string,string>={
  SOURCE_UNAVAILABLE:'La fonte richiesta non è disponibile. Nessun cambio automatico di catalogo.',
  SERVICE_CHANGED:'Il servizio è stato riavviato. Aggiorna il catalogo prima di continuare.',
  BUSY:'Manager occupato. Riprova tra poco.',
@@ -25,4 +25,5 @@ export const bridgeMessage=(code:string)=>({
  CONFIGURATION:'Bridge locale non configurato correttamente.',
  ORIGIN_REJECTED:'Accesso al bridge consentito solo nel laboratorio locale.',
  BACKEND_UNAVAILABLE:'Manager non raggiungibile o risposta non verificabile.'
-}[code]??'Manager non disponibile. Nessun passaggio automatico al backend legacy.');
+};
+export const bridgeMessage=(code:string)=>Object.prototype.hasOwnProperty.call(MESSAGES,code)?MESSAGES[code]:'Manager non disponibile. Nessun passaggio automatico al backend legacy.';

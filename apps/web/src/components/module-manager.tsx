@@ -8,6 +8,7 @@ import { apiGet, apiWrite } from '@/lib/api';
 import { EmptyState, Panel, Pill, SectionHeading, StateBlock } from './ui';
 import Link from 'next/link';
 import { useModuleCatalog } from '@/hooks/use-module-catalog';
+import { ManagerSurface } from './autonomous-module-manager';
 
 const JOB_KEY = 'openrgd.console.module-manager.active-job';
 const statusText: Record<string, string> = {
@@ -61,7 +62,7 @@ function RegistryModuleCard({ entry, onInstall, disabled }: {
   </article>;
 }
 
-export function ModuleManager({ bundledModules }: { bundledModules: ModuleManifest[] }) {
+function LegacyModuleManager({ bundledModules }: { bundledModules: ModuleManifest[] }) {
   const {catalog,error,loading,loadCatalog}=useModuleCatalog();
   const [selected, setSelected] = useState<RegistryEntry | null>(null);
   const [typed, setTyped] = useState('');
@@ -170,4 +171,8 @@ export function ModuleManager({ bundledModules }: { bundledModules: ModuleManife
       </div>
     </div>}
   </>;
+}
+
+export function ModuleManager({bundledModules}:{bundledModules:ModuleManifest[]}) {
+  return <ManagerSurface legacy={<LegacyModuleManager bundledModules={bundledModules}/>}/>;
 }

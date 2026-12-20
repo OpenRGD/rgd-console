@@ -149,6 +149,7 @@ try{
  assert.equal(await report.count(),0);await page.unroute(lastA);
  assert.equal(inspections.length,0,'navigation, version selection and historical reads never execute CAL');
  // Browser-only synthetic ready/status and response fixture. The actual RC registry/cache remain unchanged.
+ const bridgeMode=await api.get(base+'/manager-api?view=inventory&source=LEGACY_LOCAL');assert.equal(bridgeMode.status(),200);assert.deepEqual(await bridgeMode.json(),{contract:'console.manager-bridge.v0.1-candidate',grants_authority:false,mode:'legacy'});
  const actualCatalog=await (await api.get(base+'/api/v1/modules/catalog')).json();
  const oldEntry=actualCatalog.catalog.find(e=>e.descriptor.id==='org.openrgd.calibration'&&e.descriptor.version==='0.2.0');
  assert.ok(oldEntry);

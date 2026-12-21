@@ -12,6 +12,19 @@ on:
       - 'scripts/*periph*'
       - 'contracts/console/v1/peripheral-*.schema.json'
       - '.github/workflows/periph-console-01.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
+      - 'apps/web/src/lib/periph-*.ts'
+      - 'apps/web/src/components/peripherals-panel.tsx'
+      - 'apps/web/package.json'
+      - 'release/periph-consumer-pin.json'
+      - 'scripts/*periph*'
+      - 'contracts/console/v1/peripheral-*.schema.json'
+      - '.github/workflows/periph-console-01.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -12,6 +12,19 @@ on:
       - 'apps/web/src/components/calibration-inspector.tsx'
       - 'scripts/test_cal_versioned_integration.py'
       - '.github/workflows/cal-console-021d4c.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
+      - 'services/module-agent/calibration*'
+      - 'services/module-agent/server.py'
+      - 'services/api/src/**'
+      - 'contracts/console/v1/calibration-inspection*.json'
+      - 'apps/web/src/components/calibration-inspector.tsx'
+      - 'scripts/test_cal_versioned_integration.py'
+      - '.github/workflows/cal-console-021d4c.yml'
   workflow_dispatch:
 permissions:
   contents: read

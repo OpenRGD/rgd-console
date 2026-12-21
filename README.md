@@ -1,8 +1,17 @@
-# OpenRGD Console — GitHub software baseline v0.4.3
+# OpenRGD Console — v0.5 development
 
-**Canonical development source:** `OpenRGD/rgd-console` on GitHub. Development uses feature branches and Pull Requests; do not use archived ZIP upgrade instructions to replace an existing checkout.
+**Development source:** `OpenRGD/rgd-console` on GitHub. The consolidated v0.5 development baseline is reviewed through [PR #24](https://github.com/OpenRGD/rgd-console/pull/24) and [master tracker #19](https://github.com/OpenRGD/rgd-console/issues/19). After source consolidation, use `main` for new development PRs. Historical branches remain available.
 
-**Release scope and acceptance:** [Console v0.4.3 software baseline](docs/releases/CONSOLE-v0.4.3.md). The API, Web package, Live badge and diagnostics expose the aligned version `0.4.3`. This is a **non-actuating** software baseline; physical robot compatibility, IMU calibration and motor readiness remain unverified.
+**Latest published release:** [v0.4.3](https://github.com/OpenRGD/rgd-console/releases/tag/v0.4.3), [release scope and acceptance](docs/releases/CONSOLE-v0.4.3.md). The development UI shows `v0.5-dev`; Rust and Web package versions and the API's reported software version remain `0.4.3` until an explicit version/release gate. No v0.5.0 release, operational upgrade, hardware certification or new actuation authority is implied by main.
+
+## Current development scope
+
+- Shared Robot Workspace, model-first Onboarding, nominal Body/Live 3D and operator task navigation.
+- Native Visual Studio and Calibration Studio, passive Voice/PERIPH diagnostics; isolated Director research lab.
+- Versioned consumer contracts and the optional native same-UID read-only Autonomous Module Manager bridge.
+- [Consolidation and remaining acceptance gates](docs/CONSOLE-CONS-01A-SOURCE-BASELINE.md). Use the [isolated RC runbook](docs/CONSOLE-025A-INTEGRATED-RC.md) and [Manager bridge qualification](docs/CONSOLE-028A1-AUTONOMOUS-MANAGER.md) for controlled development tests only.
+
+For a stable installation, use the reviewed release tag, not a moving main checkout. Do not follow historical ZIP upgrade instructions below to update a running robot. No automatic production deployment, data migration, motor enablement or peripheral commissioning is authorized.
 
 ## Peripheral Manager / Reality Ingress — candidate integration (NOT released)
 

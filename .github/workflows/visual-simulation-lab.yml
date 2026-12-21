@@ -11,6 +11,18 @@ on:
       - 'scripts/prepare_visual_rhythm_research.py'
       - 'release/visual-rhythm-research-pin.json'
       - '.github/workflows/visual-simulation-lab.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/**'
+      - 'labs/visual-simulation/**'
+      - 'scripts/*visual-simulation*'
+      - 'scripts/*visual-rhythm*'
+      - 'scripts/prepare_visual_rhythm_research.py'
+      - 'release/visual-rhythm-research-pin.json'
+      - '.github/workflows/visual-simulation-lab.yml'
   workflow_dispatch:
 permissions:
   contents: read

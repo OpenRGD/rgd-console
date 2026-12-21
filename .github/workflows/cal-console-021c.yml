@@ -13,6 +13,20 @@ on:
       - 'apps/web/src/components/calibration-inspector.tsx'
       - 'scripts/test_calibration_consumer_compat.py'
       - '.github/workflows/cal-console-021c.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
+      - 'services/module-agent/calibration*'
+      - 'services/module-agent/calibration-contracts/**'
+      - 'services/module-agent/tests/**'
+      - 'contracts/console/v1/calibration-inspection.v0.4b.schema.json'
+      - 'services/api/src/module_manager.rs'
+      - 'apps/web/src/components/calibration-inspector.tsx'
+      - 'scripts/test_calibration_consumer_compat.py'
+      - '.github/workflows/cal-console-021c.yml'
   workflow_dispatch:
 permissions:
   contents: read

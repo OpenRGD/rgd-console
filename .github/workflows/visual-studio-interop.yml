@@ -15,6 +15,22 @@ on:
       - 'apps/web/src/fixtures/visual-core-eye-pack.v01.json'
       - 'scripts/*visual*'
       - '.github/workflows/visual-studio-interop.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'apps/web/src/lib/consumer-contract-pins.ts'
+      - 'apps/web/src/components/visual-*.tsx'
+      - 'apps/web/src/components/expressive-eyes.tsx'
+      - 'apps/web/src/components/eye-composition-preview.tsx'
+      - 'apps/web/src/components/expression-catalog-manager.tsx'
+      - 'apps/web/src/lib/visual-*.ts'
+      - 'apps/web/src/lib/eye-composition-result.ts'
+      - 'apps/web/src/lib/catalog-snapshot.ts'
+      - 'apps/web/src/fixtures/visual-core-eye-pack.v01.json'
+      - 'scripts/*visual*'
+      - '.github/workflows/visual-studio-interop.yml'
   workflow_dispatch:
 permissions:
   contents: read

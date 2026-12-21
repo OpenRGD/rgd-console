@@ -9,6 +9,16 @@ on:
       - '.github/workflows/periph-ri-compat.yml'
       - '.github/workflows/verify.yml' # integrated baseline changes
       - 'docs/handoffs/PERIPH-TO-RI.md'
+  push:
+    branches: [main]
+    paths:
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - 'scripts/ri_periph_compat.py'
+      - 'scripts/tests/test_ri_periph_compat.py'
+      - '.github/workflows/periph-ri-compat.yml'
+      - '.github/workflows/verify.yml' # integrated baseline changes
+      - 'docs/handoffs/PERIPH-TO-RI.md'
   workflow_dispatch:
 permissions:
   contents: read

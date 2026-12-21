@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CONSOLE_DEVELOPMENT_VERSION } from '@/lib/console-version';
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { nativeVisualBinding } from '@/lib/native-visual-workspace';
@@ -37,7 +38,7 @@ const ICONS = {
 };
 
 function Brand() {
-  return <div className="flex items-center gap-3"><div className="relative grid h-10 w-10 place-items-center rounded-xl border border-mint/25 bg-mint/10 text-mint"><CircleDot size={25} strokeWidth={1.6} /><div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-mint" /></div><div><div className="text-[15px] font-bold leading-4 tracking-wide text-white">Open<span className="text-mint">RGD</span></div><div className="mt-1.5 text-[10px] font-semibold uppercase tracking-[.26em] text-muted">Console / v0.4C</div></div></div>;
+  return <div className="flex items-center gap-3"><div className="relative grid h-10 w-10 place-items-center rounded-xl border border-mint/25 bg-mint/10 text-mint"><CircleDot size={25} strokeWidth={1.6} /><div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-mint" /></div><div><div className="text-[15px] font-bold leading-4 tracking-wide text-white">Open<span className="text-mint">RGD</span></div><div className="mt-1.5 text-[10px] font-semibold uppercase tracking-[.26em] text-muted">Console / {CONSOLE_DEVELOPMENT_VERSION}</div></div></div>;
 }
 
 function Navigation({ section, close, canLeave }: { section: SectionId; close: () => void; canLeave: () => boolean }) {
@@ -46,7 +47,7 @@ function Navigation({ section, close, canLeave }: { section: SectionId; close: (
       const Icon = ICONS[item.id];
       return <Link key={item.id} href={`/${item.id}`} onClick={close} onNavigate={event=>{if(item.id!==section&&!canLeave())event.preventDefault();}} aria-current={item.id === section ? 'page' : undefined} className={`group flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors ${section === item.id ? 'border border-mint/15 bg-mint/10 text-mint' : 'border border-transparent text-slate-400 hover:bg-white/[.04] hover:text-slate-100'}`}><Icon size={18} strokeWidth={section === item.id ? 2.1 : 1.7} /><span className="flex-1">{item.label}</span>{section === item.id && <span className="h-1.5 w-1.5 rounded-full bg-mint" />}</Link>;
     })}</nav></div>
-    <div className="mt-auto space-y-4 p-4"><Link href="/boot" onNavigate={event=>{if(!canLeave())event.preventDefault();}} className="flex items-center gap-3 rounded-xl border border-mint/25 bg-mint/5 px-4 py-3 text-xs text-mint hover:bg-mint/10"><Power size={17} /> Boot &amp; Recovery</Link><div className="rounded-xl border border-line bg-[#0d1721] p-4"><div className="flex items-center gap-2 text-xs font-semibold text-mint"><ShieldCheck size={16} /> SAFETY BOUNDARY</div><p className="mt-2 text-[11px] leading-5 text-muted">Nessun endpoint di attuazione. Il controllo real-time resta fuori dalla Console.</p></div><div className="flex items-center justify-between px-3 pb-3 text-[10px] text-slate-500"><span>Foundation 0.4C</span><span className="font-mono">OFFLINE FIRST</span></div></div>
+    <div className="mt-auto space-y-4 p-4"><Link href="/boot" onNavigate={event=>{if(!canLeave())event.preventDefault();}} className="flex items-center gap-3 rounded-xl border border-mint/25 bg-mint/5 px-4 py-3 text-xs text-mint hover:bg-mint/10"><Power size={17} /> Boot &amp; Recovery</Link><div className="rounded-xl border border-line bg-[#0d1721] p-4"><div className="flex items-center gap-2 text-xs font-semibold text-mint"><ShieldCheck size={16} /> SAFETY BOUNDARY</div><p className="mt-2 text-[11px] leading-5 text-muted">Nessun endpoint di attuazione. Il controllo real-time resta fuori dalla Console.</p></div><div className="flex items-center justify-between px-3 pb-3 text-[10px] text-slate-500"><span>Development</span><span className="font-mono">OFFLINE FIRST</span></div></div>
   </div>;
 }
 
@@ -90,7 +91,7 @@ export function ConsoleShell({ section }: { section: SectionId }) {
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-[1600px] px-4 pb-16 pt-8 sm:px-8 xl:px-10">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-2"><span className="eyebrow">OPENRGD / FOUNDATION v0.4C</span>{selectedRobot && <SourceBadge kind={selectedRobot.kind} />}</div><Pill tone="mint"><ShieldCheck size={13} /> MOTOR CONTROL DISABLED</Pill></div>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-2"><span className="eyebrow">OPENRGD / WORKSPACE</span>{selectedRobot && <SourceBadge kind={selectedRobot.kind} />}</div><Pill tone="mint"><ShieldCheck size={13} /> MOTOR CONTROL DISABLED</Pill></div>
         {apiError && <div role="alert" className="mb-6 rounded-xl border border-rose-400/25 bg-rose-500/5 px-5 py-4 text-sm text-rose-200">{apiError}</div>}
         {selectionError && <div role="alert" className="mb-4 rounded-xl border border-amber/25 p-4 text-xs text-amber">{selectionError}</div>}
         {apiError && <button type="button" className="mb-4 rounded-lg border border-line px-3 py-2 text-xs" onClick={()=>void refreshRobots().catch(()=>{})}>Ricarica registro robot</button>}

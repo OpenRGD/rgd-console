@@ -26,4 +26,3 @@ The shared development label is v0.5-dev; the runtime/package compatibility vers
 - Manager transport across operational services/containers and mutation/approval ABI are owner-coordinated, no new grants or installation authority. CAL and Voice specialist routes remain separate; no PERIPH cutover.
 - CAD/GLB #14 follows reviewed Core asset contract; native physical observations and measured geometry remain independent.
 - Version bump, stable release, hardware commissioning, production update and physical safety acceptance require explicit gates. Do not automatically deploy a moving main.
-

@@ -10,9 +10,12 @@ import {
   LockKeyhole, RadioTower, Search, Server, ShieldCheck, Thermometer, Waves, Zap,
 } from 'lucide-react';
 import type { ConsoleEvent, ConsoleStatus, ImportedModel, ModuleManifest, RobotRecord, TelemetrySnapshot } from '@/lib/contracts';
-import { apiGet } from '@/lib/api';
+import { useConsole } from '@/hooks/use-console';
 import { ModelSummary } from './onboarding';
+import { BodyEncoderPanel } from './body-encoder-panel';
+import { describeNominalRpy } from '@/lib/model-metadata';
 import { ModuleManager } from './module-manager';
+import { OperatorWorkbench } from './operator-workbench';
 import { EmptyState, EventTimeline, measurementText, MetricTile, Panel, Pill, SectionHeading, SourceBadge, StateBlock, useNow } from './ui';
 
 const BodyViewport = dynamic(() => import('./body-viewport'), { ssr: false, loading: () => <div className="h-[370px] animate-pulse rounded-xl bg-elevated" /> });
@@ -65,11 +68,8 @@ export function Overview({ robot, snapshot, events, modules, status, streamStatu
   const snapshotFresh = !!snapshot?.received_at && now - new Date(snapshot.received_at).getTime() < 5000 && now - new Date(snapshot.received_at).getTime() > -10000;
   const displayedConnection = snapshot?.connection_state === 'connected' && (!snapshotFresh || streamStatus !== 'live') ? 'stale' : (snapshot?.connection_state ?? 'unknown');
   return <>
-    <SectionHeading overline="01 / COMMAND CENTER" title={`Bentornato in ${robot.name}`} description="Uno sguardo al corpo, ai servizi e al flusso degli eventi. I dati fisici sono mostrati soltanto quando realmente disponibili." extra={<SourceBadge kind={robot.kind} />} />
-    <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#18313b] via-[#11232c] to-[#0e1923] px-6 py-7 sm:px-8">
-      <div className="pointer-events-none absolute -right-12 -top-28 h-80 w-80 rounded-full bg-mint/5 blur-3xl" />
-      <div className="relative flex flex-wrap items-center justify-between gap-5"><div><div className="eyebrow text-mint/80">ACTIVE ROBOT CONTEXT</div><h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-50">{robot.name}</h2><p className="mt-1 text-sm text-slate-300">{robot.model} · {robot.manufacturer}</p><p className="mono mt-4 text-xs text-muted">ID {robot.id}</p></div><div className="rounded-xl border border-mint/20 bg-[#0b1d24]/70 px-5 py-4 text-right"><div className="text-[11px] uppercase tracking-widest text-muted">System boundary</div><div className="mt-2 flex items-center justify-end gap-2 font-semibold text-mint"><ShieldCheck size={18} /> CONTROL DISABLED</div><div className="mt-1 text-xs text-muted">Motori: nessun comando esposto</div></div></div>
-    </div>
+    <SectionHeading overline="01 / COMMAND CENTER" title={robot.name} description="Accedi alle attività del robot, controlla il modello e il software disponibile. I dati fisici sono mostrati solo quando realmente disponibili." extra={<SourceBadge kind={robot.kind} />} />
+    <OperatorWorkbench />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StateBlock title="Connessione" value={displayedConnection} hint={isSim ? 'Adapter virtuale esplicito' : 'Nessun feed fisico collegato'} icon={<RadioTower size={18} />} />
       <StateBlock title="Runtime" value={snapshot?.runtime_state ?? 'unknown'} hint={isSim ? 'Non è Somatic Runtime' : 'Somatic Runtime non integrato'} icon={<Cpu size={18} />} />
@@ -125,33 +125,26 @@ export function Electronics({ robot, snapshot, history }: ConsoleData) {
   </>;
 }
 
-export function Body({ robot, snapshot }: ConsoleData) {
-  const [model, setModel] = useState<ImportedModel | null>(null);
-  const [selectedJoint, setSelectedJoint] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setModel(null); setError(false); setSelectedJoint(null);
-    if (!robot.rgd_model_id) return;
-    void apiGet<ImportedModel>(`/robots/${encodeURIComponent(robot.id)}/model`)
-      .then(data => { if (active) setModel(data); })
-      .catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [robot.id, robot.rgd_model_id]);
+export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
+  const now=useNow();
+  const {selectedRobot,selectedModel,modelStatus}=useConsole();
+  const model=selectedRobot?.id===robot.id?selectedModel:null;
+  const [selectedJoint,setSelectedJoint]=useState<string|null>(null);
+  const error=modelStatus==='unavailable';
   const joint = model?.joints.find(j => j.id === selectedJoint) ?? null;
-  const physicalSample = snapshot?.motors.find(m => m.joint === selectedJoint) ?? null;
   return <>
     <SectionHeading overline="02 / EMBODIMENT" title="Body" description="Modello corporeo dichiarato e telemetria osservata sono livelli distinti. Nessuna posa viene stimata senza trasformazioni e misure sufficienti." extra={<SourceBadge kind={robot.kind} />} />
     {error && <div role="alert" className="mb-4 rounded-lg border border-rose-400/30 bg-rose-500/10 p-4 text-xs text-rose-200">Il modello RGD non è disponibile in questo momento.</div>}
     <div className="grid gap-5 xl:grid-cols-[1.55fr_.8fr]">
-      <Panel title="3D workspace" subtitle="Solo assi di riferimento: la geometria fisica richiede asset e trasformazioni verificabili" action={<Pill tone="amber">GEOMETRIA 3D NON VERIFICATA</Pill>}><div className="p-4"><BodyViewport /></div></Panel>
+      <Panel title="3D workspace" subtitle="Origini dei frame dal modello RGD · nessuna posa fisica" action={<Pill tone="amber">MODELLO NOMINALE</Pill>}><div className="p-4"><BodyViewport model={model} key={robot.id+':'+(model?.model_id??'empty')} selectedJoint={joint?.id??null} onSelectJoint={setSelectedJoint}/></div></Panel>
       <Panel title={model ? 'Joint topology · RGD' : 'Articolazioni'} subtitle={model ? 'Selezione del modello teorico, non comando motorio' : 'Nessun profilo RGD associato'}>
         {model?.joints.length ? <div className="max-h-[425px] overflow-y-auto divide-y divide-line">{model.joints.map(item => <button type="button" key={item.id} onClick={() => setSelectedJoint(item.id)} className={`flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-white/[.04] ${selectedJoint === item.id ? 'bg-mint/[.06]' : ''}`}><span><span className="mono block break-all text-xs font-medium text-slate-100">{item.id}</span><span className="mt-1 block text-[11px] text-muted">{item.parent_link ?? '—'} → {item.child_link ?? '—'}</span></span><ArrowRight size={16} className={selectedJoint === item.id ? 'text-mint' : 'text-muted'} /></button>)}</div> : <EmptyState title="Nessuna topologia importata" message="Per caricare link e joint vai su Onboarding e importa un profilo RGD; il simulatore non inventa una descrizione corporea." icon={<BoxIcon size={21} />} />}
-        <div className="soft-divider px-5 py-5"><div className="eyebrow">DETTAGLIO JOINT</div>{joint ? <div className="mt-3 space-y-2 text-xs"><div className="flex justify-between gap-2"><span className="text-muted">Tipo dichiarato</span><span className="mono">{joint.joint_type ?? '—'}</span></div><div className="flex justify-between gap-2"><span className="text-muted">Limiti nominali</span><span className="mono">{joint.lower_limit ?? '?'} … {joint.upper_limit ?? '?'} rad</span></div><div className="flex justify-between gap-2"><span className="text-muted">Posizione fisica</span>{physicalSample ? <MetricInline measurement={physicalSample.position} /> : <span className="text-amber">Non osservata</span>}</div></div> : <p className="mt-2 text-xs text-muted">Seleziona un joint dichiarato dal profilo RGD.</p>}</div>
+        <div className="soft-divider px-5 py-5"><div className="eyebrow">DETTAGLIO JOINT</div>{joint ? <div className="mt-3 space-y-2 text-xs"><div className="flex justify-between gap-2"><span className="text-muted">Tipo dichiarato</span><span className="mono">{joint.joint_type ?? '—'}</span></div><div className="flex justify-between gap-2"><span className="text-muted">Limiti nominali</span><span className="mono">{joint.lower_limit ?? '?'} … {joint.upper_limit ?? '?'} rad</span></div><div className="flex justify-between gap-2"><span className="text-muted">RPY nominale (rad)</span><span className="mono">{describeNominalRpy(joint.origin_rpy_rad)}</span></div><div className="flex justify-between gap-2"><span className="text-muted">Posa fisica</span><span className="text-amber">Non verificata</span></div></div> : <p className="mt-2 text-xs text-muted">Seleziona un joint dichiarato dal profilo RGD.</p>}</div>
       </Panel>
     </div>
+    <div className="mt-5"><BodyEncoderPanel model={model} snapshot={snapshot} robotId={robot.id} physicalRobot={robot.kind==='physical'} connected={streamStatus==='live'} now={now} selectedJoint={joint?.id??null}/></div>
     {model && <div className="mt-6"><ModelSummary model={model} /></div>}
-    {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">Il robot selezionato non ha ancora un profilo RGD associato. Apri <a className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</a> per caricarne uno.</div>}
+    {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">{robot.rgd_model_id?'Il modello associato è in caricamento o non disponibile.':'Il robot selezionato non ha ancora un profilo RGD associato.'} Apri <Link className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</Link> per consultare il registro.</div>}
   </>;
 }
 
@@ -189,7 +182,7 @@ export function Memory({ robot, events }: ConsoleData) {
   </>;
 }
 
-export function Modules({ modules }: ConsoleData) {
+export function Modules({ modules }: Pick<ConsoleData,'modules'>) {
   return <ModuleManager bundledModules={modules} />;
 }
 

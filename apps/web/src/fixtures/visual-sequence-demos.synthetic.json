@@ -1,0 +1,2076 @@
+{
+  "schema_version": "console.visual.sequence-lesson-demos.v0.1-candidate",
+  "owner_commit": "1cd2d4ba5b86dba428a89e18b1e31317db82cc6b",
+  "robot_id": "preview-demo",
+  "traces": {
+    "hello": [
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 0,
+        "now_monotonic_ms": 0,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "admitted",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": "00000000000000000000000000000001",
+        "seen_gesture_count": 1,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "visible",
+          "social_overlay": {
+            "scene": "welcome",
+            "gesture_id": "00000000000000000000000000000001",
+            "remaining_ms": 1800
+          },
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.88,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.1,
+                "brow_tilt_deg": -4
+              },
+              "right": {
+                "openness": 0.88,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.1,
+                "brow_tilt_deg": 4
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.88,
+                "iris_radius_normalized": 0.209,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -4,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.88,
+                "iris_radius_normalized": 0.209,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 4,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 1,
+        "now_monotonic_ms": 1900,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "expired",
+        "ended_gesture_id": "00000000000000000000000000000001",
+        "active_gesture_id": null,
+        "seen_gesture_count": 1,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 2,
+        "now_monotonic_ms": 2400,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "admitted",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": "00000000000000000000000000000003",
+        "seen_gesture_count": 2,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "listening",
+          "voice_sample_current": true,
+          "functional_scene": "listening",
+          "eyes_scene": "listening",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "capturing",
+          "gesture_status": "visible",
+          "social_overlay": {
+            "scene": "ack",
+            "gesture_id": "00000000000000000000000000000003",
+            "remaining_ms": 700
+          },
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#0050FF",
+            "brightness": 35,
+            "derived_from": "listening",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_listening",
+            "label": "Ascolto",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.45,
+              "intensity": 0.35
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.74,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": -4
+              },
+              "right": {
+                "openness": 0.74,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": 4
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#0050FF",
+              "accent": "#0050FF",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 6500,
+              "blink_duration_ms": 130
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_listening",
+            "label": "Ascolto",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.74,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -4,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.74,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 4,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#0050FF",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#0050FF"
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 6500,
+              "blink_duration_ms": 130
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 3,
+        "now_monotonic_ms": 3200,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "expired",
+        "ended_gesture_id": "00000000000000000000000000000003",
+        "active_gesture_id": null,
+        "seen_gesture_count": 2,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "thinking",
+          "voice_sample_current": true,
+          "functional_scene": "thinking",
+          "eyes_scene": "thinking",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#9600FF",
+            "brightness": 35,
+            "derived_from": "thinking",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_thinking",
+            "label": "Elaborazione",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.3,
+              "intensity": 0.3
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.72,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.94,
+                "brow_tilt_deg": -4
+              },
+              "right": {
+                "openness": 0.72,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.94,
+                "brow_tilt_deg": 4
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#9600FF",
+              "accent": "#9600FF",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 7000,
+              "blink_duration_ms": 150
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_thinking",
+            "label": "Elaborazione",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.72,
+                "iris_radius_normalized": 0.1786,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -4,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.72,
+                "iris_radius_normalized": 0.1786,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 4,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#9600FF",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#9600FF"
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 7000,
+              "blink_duration_ms": 150
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 4,
+        "now_monotonic_ms": 3800,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "admitted",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": "00000000000000000000000000000005",
+        "seen_gesture_count": 3,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "speaking",
+          "voice_sample_current": true,
+          "functional_scene": "speaking",
+          "eyes_scene": "speaking",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "visible",
+          "social_overlay": {
+            "scene": "friendly",
+            "gesture_id": "00000000000000000000000000000005",
+            "remaining_ms": 1500
+          },
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#00FF46",
+            "brightness": 35,
+            "derived_from": "speaking",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.45,
+              "intensity": 0.35
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.68,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.05,
+                "brow_tilt_deg": -8
+              },
+              "right": {
+                "openness": 0.68,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.05,
+                "brow_tilt_deg": 8
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46",
+              "accent": "#00FF46",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.68,
+                "iris_radius_normalized": 0.1995,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -8,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.68,
+                "iris_radius_normalized": 0.1995,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 8,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#00FF46",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000001",
+        "sequence": 5,
+        "now_monotonic_ms": 5400,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "expired",
+        "ended_gesture_id": "00000000000000000000000000000005",
+        "active_gesture_id": null,
+        "seen_gesture_count": 3,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      }
+    ],
+    "interrupt": [
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000002",
+        "sequence": 0,
+        "now_monotonic_ms": 0,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "admitted",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": "00000000000000000000000000000001",
+        "seen_gesture_count": 1,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "speaking",
+          "voice_sample_current": true,
+          "functional_scene": "speaking",
+          "eyes_scene": "speaking",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "visible",
+          "social_overlay": {
+            "scene": "friendly",
+            "gesture_id": "00000000000000000000000000000001",
+            "remaining_ms": 1500
+          },
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#00FF46",
+            "brightness": 35,
+            "derived_from": "speaking",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.45,
+              "intensity": 0.35
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.68,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.05,
+                "brow_tilt_deg": -8
+              },
+              "right": {
+                "openness": 0.68,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.05,
+                "brow_tilt_deg": 8
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46",
+              "accent": "#00FF46",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.68,
+                "iris_radius_normalized": 0.1995,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -8,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.68,
+                "iris_radius_normalized": 0.1995,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 8,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#00FF46",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000002",
+        "sequence": 1,
+        "now_monotonic_ms": 500,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "interrupted",
+        "ended_gesture_id": "00000000000000000000000000000001",
+        "active_gesture_id": null,
+        "seen_gesture_count": 1,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "error",
+          "voice_sample_current": true,
+          "functional_scene": "error",
+          "eyes_scene": "error",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "suppressed_by_display_or_state",
+          "ring_intent": {
+            "color": "#FF0000",
+            "brightness": 30,
+            "derived_from": "error",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_error",
+            "label": "Errore",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.25,
+              "intensity": 0.4
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.42,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.85,
+                "brow_tilt_deg": 8
+              },
+              "right": {
+                "openness": 0.42,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.85,
+                "brow_tilt_deg": -8
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FF0000",
+              "accent": "#FF0000",
+              "ring_brightness_pct": 30
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 12000,
+              "blink_duration_ms": 160
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_error",
+            "label": "Errore",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.42,
+                "iris_radius_normalized": 0.1615,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 8,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.42,
+                "iris_radius_normalized": 0.1615,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -8,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FF0000",
+              "brightness_pct": 30,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FF0000"
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 12000,
+              "blink_duration_ms": 160
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000002",
+        "sequence": 2,
+        "now_monotonic_ms": 1000,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "duplicate_ignored",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": null,
+        "seen_gesture_count": 1,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000002",
+        "sequence": 3,
+        "now_monotonic_ms": 1500,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "admitted",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": "00000000000000000000000000000004",
+        "seen_gesture_count": 2,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "visible",
+          "social_overlay": {
+            "scene": "curious",
+            "gesture_id": "00000000000000000000000000000004",
+            "remaining_ms": 2000
+          },
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.92,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.08,
+                "brow_tilt_deg": -10
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.08,
+                "brow_tilt_deg": 5
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.92,
+                "iris_radius_normalized": 0.2052,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": -10,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.2052,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 5,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000002",
+        "sequence": 4,
+        "now_monotonic_ms": 3600,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "expired",
+        "ended_gesture_id": "00000000000000000000000000000004",
+        "active_gesture_id": null,
+        "seen_gesture_count": 2,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      }
+    ],
+    "stale": [
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000003",
+        "sequence": 0,
+        "now_monotonic_ms": 0,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": null,
+        "seen_gesture_count": 0,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "speaking",
+          "voice_sample_current": true,
+          "functional_scene": "speaking",
+          "eyes_scene": "speaking",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#00FF46",
+            "brightness": 35,
+            "derived_from": "speaking",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.45,
+              "intensity": 0.35
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.86,
+                "gaze_x": 0.4,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.86,
+                "gaze_x": 0.4,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46",
+              "accent": "#00FF46",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.86,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0.4,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.86,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0.4,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#00FF46",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000003",
+        "sequence": 1,
+        "now_monotonic_ms": 701,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": null,
+        "seen_gesture_count": 0,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "speaking",
+          "voice_sample_current": true,
+          "functional_scene": "speaking",
+          "eyes_scene": "speaking",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "expired_centered",
+          "ring_intent": {
+            "color": "#00FF46",
+            "brightness": 35,
+            "derived_from": "speaking",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.45,
+              "intensity": 0.35
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.86,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.86,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1.02,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46",
+              "accent": "#00FF46",
+              "ring_brightness_pct": 35
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_speaking",
+            "label": "Risposta audio",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.86,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.86,
+                "iris_radius_normalized": 0.1938,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#00FF46",
+              "brightness_pct": 35,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#00FF46"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 4500,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000003",
+        "sequence": 2,
+        "now_monotonic_ms": 2001,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": null,
+        "seen_gesture_count": 0,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": null,
+          "voice_sample_current": false,
+          "functional_scene": "connecting",
+          "eyes_scene": "connecting",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "expired_centered",
+          "ring_intent": {
+            "color": "#000000",
+            "brightness": 0,
+            "derived_from": "no_style_defined",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_connecting",
+            "label": "Attesa sincronizzazione",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.1,
+              "intensity": 0.15
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.4,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.85,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.4,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 0.85,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#BFC7D5",
+              "accent": "#BFC7D5",
+              "ring_brightness_pct": 0
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 12000,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_connecting",
+            "label": "Attesa sincronizzazione",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.4,
+                "iris_radius_normalized": 0.1615,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.4,
+                "iris_radius_normalized": 0.1615,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#BFC7D5",
+              "brightness_pct": 0,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#BFC7D5"
+            },
+            "animation": {
+              "mode": "still",
+              "blink_interval_ms": 12000,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [
+            "voice_unknown_or_stale",
+            "microphone_stale"
+          ],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      },
+      {
+        "schema_version": "openrgd.visual.expression-director-result.v0.1-candidate",
+        "robot_id": "preview-demo",
+        "session_id": "00000000000000000000000000000003",
+        "sequence": 3,
+        "now_monotonic_ms": 2501,
+        "source_kind": "operator_synthetic_preview",
+        "gesture_decision": "not_requested",
+        "previous_gesture_transition": "none",
+        "ended_gesture_id": null,
+        "active_gesture_id": null,
+        "seen_gesture_count": 0,
+        "composition": {
+          "schema_version": "openrgd.visual.eye-compose-result.v0.1-candidate",
+          "robot_id": "preview-demo",
+          "source_kind": "operator_synthetic_preview",
+          "voice_phase_requested": "idle",
+          "voice_sample_current": true,
+          "functional_scene": "idle",
+          "eyes_scene": "idle",
+          "eyes_disabled": false,
+          "display_link_state": "ready",
+          "microphone_state": "unknown",
+          "gesture_status": "not_requested",
+          "social_overlay": null,
+          "gaze_status": "applied_in_preview",
+          "ring_intent": {
+            "color": "#FFFFFF",
+            "brightness": 10,
+            "derived_from": "idle",
+            "applied": false
+          },
+          "expression": {
+            "schema_version": "openrgd.visual.eye-expression.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "origin": "operator",
+            "affect": {
+              "valence": 0,
+              "arousal": 0.2,
+              "intensity": 0.2
+            },
+            "eyes": {
+              "left": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              },
+              "right": {
+                "openness": 0.8,
+                "gaze_x": 0,
+                "gaze_y": 0,
+                "pupil_scale": 1,
+                "brow_tilt_deg": 0
+              }
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF",
+              "accent": "#FFFFFF",
+              "ring_brightness_pct": 10
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "preview_only": true,
+            "non_actuating": true,
+            "claims_emotion_as_internal_state": false
+          },
+          "eye_frame_plan": {
+            "schema_version": "openrgd.visual.eye-frame-plan.v0.1-candidate",
+            "expression_id": "core_idle",
+            "label": "Disponibile",
+            "robot_identity_claim": null,
+            "emotion_internal_state_verified": false,
+            "source_kind": "operator",
+            "eye_frames": {
+              "left": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              },
+              "right": {
+                "eye_shape": "ellipse",
+                "openness": 0.8,
+                "iris_radius_normalized": 0.19,
+                "gaze_x_normalized": 0,
+                "gaze_y_normalized": 0,
+                "brow_tilt_deg": 0,
+                "applied": false
+              }
+            },
+            "accent_ring_intent": {
+              "color": "#FFFFFF",
+              "brightness_pct": 10,
+              "applied": false
+            },
+            "palette": {
+              "background": "#000000",
+              "iris": "#FFFFFF"
+            },
+            "animation": {
+              "mode": "breathe",
+              "blink_interval_ms": 5200,
+              "blink_duration_ms": 140
+            },
+            "duration_ms": 12000,
+            "hardware_commands_sent": false,
+            "physical_output_observed": false,
+            "preview_only": true,
+            "non_actuating": true
+          },
+          "blank_pixels_intent": false,
+          "reasons": [],
+          "source_authenticated": false,
+          "hardware_commands_sent": false,
+          "physical_output_observed": false,
+          "preview_only": true,
+          "non_actuating": true
+        },
+        "source_authenticated": false,
+        "hardware_commands_sent": false,
+        "physical_output_observed": false,
+        "actuation_enabled": false,
+        "preview_only": true,
+        "non_actuating": true
+      }
+    ]
+  }
+}

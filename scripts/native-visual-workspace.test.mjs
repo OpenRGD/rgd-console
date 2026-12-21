@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {nativeVisualBinding} from '../apps/web/src/lib/native-visual-workspace.ts';
+const hex='a'.repeat(64),id='rgd-'+hex.slice(0,20);
+const a={id:'robot-a',rgd_model_id:id},b={id:'robot-b',rgd_model_id:id};
+const m={model_id:id,source_sha256:'sha256:'+hex,source_format:'openrgd-source-profile-zip',integrity_state:'canonical_not_verified',name:'fixture',source_file:'fixture.zip',imported_at:'2026-11-29T00:00:00Z',profile_state:'partial_foundation',geometry_state:'declared_joint_topology_only',module_refs:[],missing_modules:[],warnings:[],links:[],joints:[],sensors:[]};
+test('native Visual requires explicit registered local scope; no fabricated substitute',()=>{
+ assert.equal(nativeVisualBinding(null,null,'none',null).status,'no-selection');
+ assert.equal(nativeVisualBinding(a,m,'ready',null).status,'no-selection');
+ assert.equal(nativeVisualBinding({...a,id:'constructor'},m,'ready','scope').status,'unsupported-id');
+ assert.equal(nativeVisualBinding(a,null,'loading','scope').status,'waiting-model');
+ assert.equal(nativeVisualBinding(a,null,'unavailable','scope').status,'unavailable-model');
+ assert.equal(nativeVisualBinding(a,{...m,source_sha256:'sha256:'+'b'.repeat(64)},'ready','scope').status,'unavailable-model');
+ const unbound=nativeVisualBinding({...a,rgd_model_id:null},null,'none','scope');
+ assert.equal(unbound.status,'ready');assert.equal(unbound.modelDigest,null);
+ assert.equal(nativeVisualBinding({...a,rgd_model_id:null},m,'ready','scope').status,'unavailable-model');
+});
+test('same-model instances and model revisions cannot share a draft namespace',()=>{
+ const x=nativeVisualBinding(a,m,'ready','epoch-a'),y=nativeVisualBinding(b,m,'ready','epoch-b');
+ assert.equal(x.status,'ready');assert.equal(y.status,'ready');
+ assert.equal(x.modelDigest,y.modelDigest);assert.notEqual(x.scopeKey,y.scopeKey);assert.notEqual(x.storageScope,y.storageScope);
+ const later=nativeVisualBinding(a,m,'ready','epoch-a2');
+ assert.notEqual(x.scopeKey,later.scopeKey);assert.equal(x.storageScope,later.storageScope);
+ const revised={...m,source_sha256:'sha256:'+hex.slice(0,20)+'c'.repeat(44)};
+ const z=nativeVisualBinding(a,revised,'ready','epoch-a2');
+ assert.notEqual(x.storageScope,z.storageScope);
+ assert.notEqual(z.storageScope,nativeVisualBinding({...a,rgd_model_id:null},null,'none','epoch-a3').storageScope);
+});
+test('native shell and isolated lab share a single editor, without a new execution or persistence path',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const page=read('apps/web/app/visual-effects/page.tsx'),shell=read('apps/web/src/components/console-shell.tsx');
+ const studio=read('apps/web/src/components/visual-effects-studio.tsx'),eyes=read('apps/web/src/components/expressive-eyes.tsx');
+ assert.match(page,/<VisualEffectsStudio \/> : <ConsoleShell section="visual-effects" \/>/);
+ assert.match(shell,/<NativeVisualStudio binding=\{visualBinding\}/);
+ assert.match(shell,/if\(!canLeave\(\)\)/);
+ assert.match(studio,/<StudioWorkspace key=\{binding.scopeKey\} robotId=\{binding.robotId\} native/);
+ assert.match(studio,/<StudioWorkspace key=\{robotId\} robotId=\{robotId\}/);
+ assert.match(studio,/beforeunload/);
+ assert.match(eyes,/SAVE_KEY\+'\.workspace\.v1\.'\+storageScope/);
+ assert.doesNotMatch(studio,/apiWrite\(|new WebSocket|localStorage|fetch\(/);
+});

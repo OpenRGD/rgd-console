@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openrgd:console:calibration-inspection:versioned:v0.1-candidate",
+  "title": "Version-selected passive CAL report (not physical certification)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "robot_id",
+    "source_model_id",
+    "source_profile_sha256",
+    "source_integrity",
+    "generated_at",
+    "evidence_class",
+    "physical_calibration_certified",
+    "actuation_enabled",
+    "inspection"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "console.calibration-inspection.versioned.v0.1-candidate"
+    },
+    "robot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_profile_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "source_integrity": {
+      "const": "canonical_not_verified"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "evidence_class": {
+      "const": "declared_profile_only_not_physical_observation"
+    },
+    "physical_calibration_certified": {
+      "const": false
+    },
+    "actuation_enabled": {
+      "const": false
+    },
+    "inspection": {
+      "type": "object",
+      "required": [
+        "inspection_contract",
+        "module_id",
+        "module_version",
+        "binary_sha256",
+        "generated_at",
+        "extracted_sources",
+        "evidence_class",
+        "actuation_enabled",
+        "physical_calibration_certified",
+        "report",
+        "source_commit"
+      ],
+      "properties": {
+        "inspection_contract": {
+          "const": "console.passive-calibration.versioned.v0.1-candidate"
+        },
+        "module_id": {
+          "const": "org.openrgd.calibration"
+        },
+        "module_version": {
+          "enum": [
+            "0.2.0",
+            "0.2.1"
+          ]
+        },
+        "binary_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "extracted_sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(description|calibration|actuation_topology|hal_mapping|sensor_fidelity)\\.jsonc$"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "evidence_class": {
+          "const": "declared_profile_only_not_physical_observation"
+        },
+        "actuation_enabled": {
+          "const": false
+        },
+        "physical_calibration_certified": {
+          "const": false
+        },
+        "report": {
+          "allOf": [
+            {
+              "$ref": "https://openrgd.org/schemas/rgd-calibration/0.2.0/passive-report"
+            },
+            {
+              "type": "object",
+              "required": [
+                "profile_id",
+                "profile_state",
+                "profile_binding",
+                "export_preview"
+              ],
+              "properties": {
+                "profile_id": {
+                  "type": "null"
+                },
+                "profile_state": {
+                  "type": "null"
+                },
+                "profile_binding": {
+                  "const": "no_profile"
+                },
+                "export_preview": {
+                  "type": "null"
+                },
+                "coverage": {
+                  "properties": {
+                    "saved_evidence_fields": {
+                      "const": 0
+                    }
+                  }
+                },
+                "parameters": {
+                  "items": {
+                    "properties": {
+                      "stored_measurements": {
+                        "maxItems": 0
+                      },
+                      "coverage": {
+                        "enum": [
+                          "absent",
+                          "declared_only"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "source_commit": {
+          "enum": [
+            "81700401e2fa6d370a86b6c1f5a48802bc5f1fc7",
+            "292d42aab5e04392b736693233811734bffb603e"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "module_version": {
+                "const": "0.2.0"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "source_commit": {
+                "const": "81700401e2fa6d370a86b6c1f5a48802bc5f1fc7"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "source_commit": {
+                "const": "292d42aab5e04392b736693233811734bffb603e"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

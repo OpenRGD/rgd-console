@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 # The pinned registry source is embedded into the container image at build time.
 from rgd_registry import core as registry
-from calibration_passive import CalibrationInspector, InspectionError, MAX_ARCHIVE_BYTES
+from calibration_passive import CalibrationInspector, InspectionError, MAX_ARCHIVE_BYTES, SOURCE_PINS
 
 API_VERSION = 'console.module-agent.v1'
 MANAGER_CONTRACT = 'console.module-manager.v0.4a'
@@ -198,7 +198,12 @@ def handler_factory(manager: ModuleManager):
 
         def do_POST(self) -> None:  # noqa: N802
             path = urlsplit(self.path).path
-            if path == '/internal/v1/calibration/inspect':
+            versioned_prefix = '/internal/v1/calibration/versioned/'
+            version = path.removeprefix(versioned_prefix).removesuffix('/inspect') if path.startswith(versioned_prefix) and path.endswith('/inspect') else None
+            if version is not None and version not in SOURCE_PINS:
+                self._json(422, {'error': 'CAL_VERSION_UNSUPPORTED'})
+                return
+            if path == '/internal/v1/calibration/inspect' or version is not None:
                 if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/zip':
                     self._json(415, {'error': 'ZIP source profile required'})
                     return
@@ -207,7 +212,11 @@ def handler_factory(manager: ModuleManager):
                     self._json(413, {'error': 'Archive missing or beyond 8 MiB'})
                     return
                 try:
-                    result = manager.calibration.inspect(self.rfile.read(int(raw_length)))
+                    blob = self.rfile.read(int(raw_length))
+                    if len(blob) != int(raw_length):
+                        self._json(400, {'error': 'Incomplete ZIP'})
+                        return
+                    result = (manager.calibration.inspect(blob) if version is None else manager.calibration.inspect_versioned(blob, version))
                     self._json(200, result)
                 except InspectionError as exc:
                     self._json(422, {'error': error_message(exc)})

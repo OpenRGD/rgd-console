@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "status": "offline_research_only",
+  "repository": "OpenRGD/rgd-visual-feedback",
+  "commit": "5bc4e991c407fa248e6d3ec23900118d9b46f897",
+  "base_console": "ff6ad54806f27fd87bcbe9047ae85e31ae7d901b",
+  "artifact_blobs": {
+    "examples/expressions/director-runtime.synthetic.json": "ca15b9b09347ec39497d68840928bf7cd50ded50",
+    "packs/eyes/core-v0.1.json": "fa803d7f79e5d20f5f2f7206add7c329405b0cfc",
+    "src/rgd_visual/__init__.py": "c81f98507614cb0eeff97005368aac8324248cf4",
+    "src/rgd_visual/contextual_rhythm.py": "19c32a6f9b98d5624b375d55e8e4fa5c8c6375cf",
+    "src/rgd_visual/director_runtime.py": "6485fa9587fecd04b549dd577656d0e46c26ee1e",
+    "src/rgd_visual/expression_director.py": "3edf5c522591081d67c7a8f85caaad38e79a3ca6",
+    "src/rgd_visual/expression_packs.py": "8e7ee0fc9ab0b395c5fd75a1e64614ab0a6e23c4",
+    "src/rgd_visual/expressions.py": "5110af2e09bb62c6ee37660d119dd57e352417e6",
+    "src/rgd_visual/expressive_continuity.py": "d9f976215470e285b676c38e356709c6928fc8bf",
+    "src/rgd_visual/eye_composition.py": "3a36e462b64960c61f253ee3962b454fac6e0476",
+    "src/rgd_visual/studio.py": "c3a15f73ad50a50922ef12f8067e69655c5b5e7f",
+    "src/rgd_visual/rhythm_profiles.py": "f5a13b98ca96292c83ef7f21a3436378f7931c91"
+  },
+  "physical_authority": false,
+  "live_ingress": false,
+  "installable": false,
+  "previous_research_commit": "94c482752bf1895c906ffe79ca789c051314f47d"
+}

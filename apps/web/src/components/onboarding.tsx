@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Box as BoxIcon, CheckCircle2, CircleAlert, CircleDot,
   ClipboardList, Cpu, FileArchive, FileCheck2, HardDrive, Info, Layers3,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { BindingDraft, DiscoveryReport, HostInspection, HostInventory, InstallationDiagnostics, ImportedModel, ReadinessReport, RgdHalInspection, RobotRecord } from '@/lib/contracts';
 import { apiGet, apiWrite } from '@/lib/api';
+import { describeNominalRpy, nominalRpyCoverage } from '@/lib/model-metadata';
 import { EmptyState, Panel, Pill, SectionHeading, StateBlock } from './ui';
 
 const STEPS = [
@@ -27,6 +28,7 @@ function FieldRow({ title, value, caption }: { title: string; value: string; cap
 }
 
 export function ModelSummary({ model, compact = false }: { model: ImportedModel; compact?: boolean }) {
+  const orientation = nominalRpyCoverage(model.joints);
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-3">
       <StateBlock title="Link dichiarati" value={String(model.links.length)} hint="Topologia nominale" icon={<BoxIcon size={17} />} />
@@ -39,11 +41,22 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
         <FieldRow title="Standard dichiarato" value={model.standard_version ?? 'Non dichiarato'} />
         <FieldRow title="Identità kernel" value={model.kernel_identity ?? 'Non presente'} />
         <FieldRow title="Import" value={model.profile_state.replaceAll('_', ' ')} />
+        <FieldRow title="ID importazione locale" value={model.model_id} caption="Derivato dall'archivio ZIP; non è un’identità fisica o Life." />
+        <FieldRow title="RPY nominale disponibile" value={`${orientation.declared}/${orientation.total}`} caption={`${orientation.unknown} articolazioni senza terna RPY disponibile. Un valore 0 / 0 / 0 è distinto da un dato non noto.`} />
         <FieldRow title="SHA-256 dell'archivio" value={model.source_sha256} caption="Non equivale all'integrity root canonico OpenRGD" />
       </div>
     </Panel>
-    {!compact && <Panel title="Articolazioni descritte" subtitle="Limiti nominali in radianti, quando esplicitamente presenti">
-      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-5 py-3">Limits</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-5 py-3 text-slate-300">{j.lower_limit == null ? '?' : j.lower_limit.toFixed(3)} … {j.upper_limit == null ? '?' : j.upper_limit.toFixed(3)}</td></tr>)}</tbody></table></div> : <EmptyState title="Articolazioni non presenti" message="Non genero giunti o geometrie non dichiarati nello standard." icon={<Layers3 size={20} />} />}
+    {!compact && <Panel title="Revisioni e provenienza" subtitle="Dimensioni indipendenti · stato di questa anteprima">
+      <div className="px-5 py-3 sm:px-6">
+        <FieldRow title="Root canonico della sorgente" value="Non verificato" caption="Il digest ZIP non sostituisce il verificatore Core." />
+        <FieldRow title="Revisione asset visuali" value="Non acquisita" caption="Manifest e mesh richiedono l’importatore VIS dedicato." />
+        <FieldRow title="Revisione as-built" value="Non acquisita" caption="Nessuna installazione fisica attestata da questa vista." />
+        <FieldRow title="Revisione di calibrazione" value="Non valutata in questa vista" caption="La fonte nominale non equivale a una misura CAL." />
+        <FieldRow title="Life / History" value="Non valutati in questa vista" caption="Nessuna continuità o Chronon viene dedotta dal modello." />
+      </div>
+    </Panel>}
+    {!compact && <Panel title="Articolazioni descritte" subtitle="Geometria nominale: RPY in radianti (roll / pitch / yaw), non posa osservata">
+      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-4 py-3">RPY nominale (rad)</th><th className="px-5 py-3">Limiti angolari (rad)</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-4 py-3 text-slate-300">{describeNominalRpy(j.origin_rpy_rad)}</td><td className="mono px-5 py-3 text-slate-300">{j.lower_limit == null ? '?' : j.lower_limit.toFixed(3)} … {j.upper_limit == null ? '?' : j.upper_limit.toFixed(3)}</td></tr>)}</tbody></table></div> : <EmptyState title="Articolazioni non presenti" message="Non genero giunti o geometrie non dichiarati nello standard." icon={<Layers3 size={20} />} />}
     </Panel>}
     <div className="rounded-xl border border-amber/20 bg-amber/5 p-4 text-xs leading-5 text-amber">
       <p className="flex items-center gap-2 font-semibold"><CircleAlert size={15} /> Integrità canonica non verificata</p>
@@ -53,7 +66,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
   </div>;
 }
 
-export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: RobotRecord | null; onCreated: (robotId: string) => Promise<void> }) {
+export function OnboardingWizard({ selectedRobot, selectedModel:model, workspaceScope, onCreated }: { selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId?: string) => Promise<void> }) {
   const [step, setStep] = useState(0);
   const [models, setModels] = useState<ImportedModel[]>([]);
   const [modelId, setModelId] = useState('');
@@ -61,18 +74,19 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
   const [host, setHost] = useState<HostInspection | null>(null);
   const [installDiag, setInstallDiag] = useState<InstallationDiagnostics | null>(null);
   const [hostInventory, setHostInventory] = useState<HostInventory | null>(null);
-  const [model, setModel] = useState<ImportedModel | null>(null);
-  const [readiness, setReadiness] = useState<ReadinessReport | null>(null);
-  const [discovery, setDiscovery] = useState<DiscoveryReport | null>(null);
-  const [bindings, setBindings] = useState<BindingDraft[]>([]);
-  const [halInspection, setHalInspection] = useState<RgdHalInspection | null>(null);
-  const [halError, setHalError] = useState<string | null>(null);
+  const [details,setDetails]=useState<{scope:string;readiness:ReadinessReport;discovery:DiscoveryReport;bindings:BindingDraft[];hal:RgdHalInspection|null;halError:string|null}|null>(null);
+  const scopeRef=useRef<{scope:string|null;robotId:string|null}>({scope:null,robotId:null});
+  const requestRef=useRef<AbortController|null>(null);
   const [componentId, setComponentId] = useState('');
   const [endpointHint, setEndpointHint] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const robotId = selectedRobot?.rgd_model_id ? selectedRobot.id : null;
+  const currentDetails=workspaceScope!==null&&details?.scope===workspaceScope?details:null;
+  const readiness=currentDetails?.readiness??null, discovery=currentDetails?.discovery??null, bindings=currentDetails?.bindings??[];
+  const halInspection=model&&currentDetails?.hal?.model_id===model.model_id&&currentDetails.hal.source_profile_sha256===model.source_sha256?currentDetails.hal:null;
+  const halError=currentDetails?.halError??(model&&currentDetails?.hal&&!halInspection?'Risposta HAL non associata al modello selezionato':null);
 
   useEffect(() => {
     void apiGet<HostInspection>('/host').then(setHost).catch(() => {});
@@ -81,24 +95,39 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
     void apiGet<ImportedModel[]>('/models').then(setModels).catch(() => {});
   }, []);
   const refreshRobotContext = useCallback(async (id: string) => {
-    const [details, checks, detected, existing, hal] = await Promise.all([
-      apiGet<ImportedModel>(`/robots/${encodeURIComponent(id)}/model`),
-      apiGet<ReadinessReport>(`/robots/${encodeURIComponent(id)}/readiness`),
-      apiGet<DiscoveryReport>(`/robots/${encodeURIComponent(id)}/discovery`),
-      apiGet<BindingDraft[]>(`/robots/${encodeURIComponent(id)}/bindings`),
-      apiGet<RgdHalInspection>(`/robots/${encodeURIComponent(id)}/hal-declarations`)
-        .then(value => ({ value, error: null as string | null }))
-        .catch((reason: unknown) => ({ value: null as RgdHalInspection | null, error: reason instanceof Error ? reason.message : 'HAL non disponibile' })),
-    ]);
-    setModel(details); setModelId(details.model_id); setReadiness(checks); setDiscovery(detected); setBindings(existing); setHalInspection(hal.value); setHalError(hal.error);
+    const {scope,robotId:currentId}=scopeRef.current;
+    if(!scope||id!==currentId)return;
+    requestRef.current?.abort();
+    const abort=new AbortController();requestRef.current=abort;
+    const current=()=>!abort.signal.aborted&&scopeRef.current.scope===scope&&requestRef.current===abort;
+    const path='/robots/'+encodeURIComponent(id);
+    try{
+      const [checks,detected,existing,hal]=await Promise.all([
+        apiGet<ReadinessReport>(path+'/readiness',abort.signal),
+        apiGet<DiscoveryReport>(path+'/discovery',abort.signal),
+        apiGet<BindingDraft[]>(path+'/bindings',abort.signal),
+        apiGet<RgdHalInspection>(path+'/hal-declarations',abort.signal)
+          .then(value=>({value,error:null as string|null}))
+          .catch(()=>({value:null as RgdHalInspection|null,error:'HAL non disponibile'})),
+      ]);
+      if(!current())return;
+      if(checks.robot_id!==id||detected.robot_id!==id||!Array.isArray(existing)||existing.some(b=>b.robot_id!==id))throw Error('Wrong scope');
+      setDetails({scope,readiness:checks,discovery:detected,bindings:existing,hal:hal.value,halError:hal.error});
+    }catch{if(current()){setDetails(null);setError('Dettagli robot non disponibili dal backend.');}}
   }, []);
-  useEffect(() => {
-    if (!robotId) { setReadiness(null); setBindings([]); setDiscovery(null); setModel(null); setHalInspection(null); setHalError(null); return; }
-    void refreshRobotContext(robotId).catch(() => setError('Dettagli robot non disponibili dal backend.'));
-  }, [robotId, refreshRobotContext]);
+  useLayoutEffect(()=>{
+    scopeRef.current={scope:workspaceScope,robotId};
+    setDetails(null);setComponentId('');setEndpointHint('');setError(null);setNotice(null);
+    if(selectedRobot?.rgd_model_id)setModelId(selectedRobot.rgd_model_id);
+    if(!robotId)setStep(old=>old>=2?1:old);
+    return ()=>{requestRef.current?.abort();scopeRef.current={scope:null,robotId:null};};
+  },[workspaceScope,robotId,selectedRobot?.rgd_model_id]);
+  useEffect(()=>{
+    if(robotId)void refreshRobotContext(robotId);
+  },[robotId,workspaceScope,refreshRobotContext]);
 
   const chosenModel = useMemo(() => models.find(m => m.model_id === modelId) ?? null, [models, modelId]);
-  const effectiveModel = model?.model_id === modelId ? model : chosenModel;
+  const effectiveModel = step>=2 ? model : chosenModel;
   const components = effectiveModel ? [
     ...effectiveModel.joints.map(j => ({ id: j.id, category: 'Joint' })),
     ...effectiveModel.sensors.map(s => ({ id: s.id, category: 'Sensor' })),
@@ -115,9 +144,10 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
       const data = new FormData(); data.append('file', file, file.name);
       const imported = await apiWrite<ImportedModel>('/models/import', data);
       setModels(existing => [...existing.filter(m => m.model_id !== imported.model_id), imported]);
+      if(scopeRef.current.scope!==workspaceScope)return;
       setModelId(imported.model_id); setRobotName(imported.name);
       setNotice('Profilo importato per ispezione. Crea ora una distinta istanza fisica.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Import fallito'); }
+    } catch (e) { if(scopeRef.current.scope===workspaceScope)setError(e instanceof Error ? e.message : 'Import fallito'); }
     finally { setBusy(false); }
   };
   const uploadHostInventory = async (file: File | undefined) => {
@@ -145,8 +175,9 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
     setBusy(true); setError(null); setNotice(null);
     try {
       const robot = await apiWrite<RobotRecord>('/instances', { model_id: modelId, name: robotName.trim() });
+      // A late registration must not replace a newer explicit selection.
+      if(scopeRef.current.scope!==workspaceScope){await onCreated();return;}
       await onCreated(robot.id);
-      await refreshRobotContext(robot.id);
       setStep(2);
       setNotice(`Istanza ${robot.name} registrata. Nessun dispositivo fisico è stato attivato.`);
     } catch (e) { setError(e instanceof Error ? e.message : 'Creazione istanza fallita'); }
@@ -162,14 +193,15 @@ export function OnboardingWizard({ selectedRobot, onCreated }: { selectedRobot: 
   };
 
   const saveBinding = async () => {
-    if (!robotId || !componentId || !endpointHint.trim()) { setError('Seleziona un componente e inserisci un riferimento descrittivo.'); return; }
+    if (!robotId || !model || !components.some(c=>c.id===componentId) || !endpointHint.trim()) { setError('Seleziona un componente e inserisci un riferimento descrittivo.'); return; }
     setBusy(true); setError(null); setNotice(null);
     try {
       await apiWrite(`/robots/${encodeURIComponent(robotId)}/bindings`, { component_id: componentId, endpoint_hint: endpointHint });
       await refreshRobotContext(robotId);
+      if(scopeRef.current.scope!==workspaceScope)return;
       setEndpointHint('');
       setNotice('Associazione salvata come BOZZA NON VERIFICATA. Nessuna connessione hardware.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Binding non salvato'); }
+    } catch (e) { if(scopeRef.current.scope===workspaceScope)setError(e instanceof Error ? e.message : 'Binding non salvato'); }
     finally { setBusy(false); }
   };
 

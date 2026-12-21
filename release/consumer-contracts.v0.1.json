@@ -1,0 +1,350 @@
+{
+  "format_version": 1,
+  "status": "source_candidate_not_a_release",
+  "previous_rc": "d6b412f507a2cd88ec8edf3e9748541ead014146",
+  "manager_source": "f6b16c204c0e4275ce2c0f096f39886e1cb3022e",
+  "reconciliation_commit": "9abbea6929d6bf08462142fd4e271425db235da6",
+  "owners": {
+    "core_model": {
+      "repository": "OpenRGD/openrgd",
+      "commit": "afe1a831b950a4e6560f0285a0103fc4eaa343b7",
+      "artifacts": [
+        {
+          "path": "tests/fixtures/urdf/openrgd_minimal_arm.urdf",
+          "blob": "7957a0249891dfe18bb13f55772e6773ddad887e"
+        }
+      ]
+    },
+    "core_manager_abi": {
+      "repository": "OpenRGD/openrgd",
+      "commit": "9c313230fd16ab660f5d191d2379494cd1f706fc",
+      "artifacts": [
+        {
+          "path": "contracts/module-vocabulary/v0.1.0/schemas/module-vocabulary.schema.json",
+          "blob": "0619f020c6456e4cd5061ffb2d03bc364d4803e3"
+        },
+        {
+          "path": "contracts/module-publication/v0.1.0/schemas/module-publication.schema.json",
+          "blob": "0425e00b018c004a8965cd521d4ebb5ba862034c"
+        },
+        {
+          "path": "contracts/release-ledger/v0.1.0/schemas/release-ledger.schema.json",
+          "blob": "5a40c6f5f67c1959f28b5be8ff4b3fa900abac1b"
+        },
+        {
+          "path": "contracts/release-admission/v0.1.0/schemas/release-admission.schema.json",
+          "blob": "aceb2251b17290ea1a4db91fc3ebde79dbdc2136"
+        },
+        {
+          "path": "contracts/module-planning/v0.1.0/schemas/module-planning.schema.json",
+          "blob": "c7550457788178dc25dabec2874c2cd973035e54"
+        },
+        {
+          "path": "contracts/manager-service/v0.1.0/schemas/manager-service.schema.json",
+          "blob": "3d0b32915322f82d8443929ae7011a0dcf419136"
+        }
+      ]
+    },
+    "manager_service": {
+      "repository": "OpenRGD/rgd-module-manager",
+      "commit": "acd89eb774e0223ce82df487902918bf9f06294b",
+      "artifacts": [
+        {
+          "path": "src/rgd_module_manager/service.py",
+          "blob": "a52684f5944e9d4b133bd9479ab32d8a3bfa5882"
+        }
+      ]
+    },
+    "registry_legacy": {
+      "repository": "OpenRGD/rgd-modules",
+      "commit": "0268b3748042d04fd3561553616388368881e04a",
+      "artifacts": [
+        {
+          "path": "registry/index.json",
+          "blob": "0e077174fa19fd6a5b1ade8f51f0ac3a1e3589ae"
+        },
+        {
+          "path": "registry/modules/org.openrgd.calibration/0.2.0.json",
+          "blob": "4085824d78f09fefc47828513683b302e899eb5a"
+        }
+      ]
+    },
+    "registry_preview": {
+      "repository": "OpenRGD/rgd-modules",
+      "commit": "30e01acb9346ec8fe754607346fcf757d86eed39",
+      "artifacts": [
+        {
+          "path": "registry/index.json",
+          "blob": "0e077174fa19fd6a5b1ade8f51f0ac3a1e3589ae"
+        },
+        {
+          "path": "registry/modules/org.openrgd.calibration/0.2.0.json",
+          "blob": "4085824d78f09fefc47828513683b302e899eb5a"
+        }
+      ]
+    },
+    "cal_schema": {
+      "repository": "OpenRGD/rgd-calibration",
+      "commit": "646dbc05bcefd15942b25bb55b3c99096f0cccc9",
+      "artifacts": [
+        {
+          "path": "contracts/passive-report.v0.2.schema.json",
+          "blob": "8c5080a7e36b728581caaa9332d7dea5e8659f41",
+          "local_copy": "services/module-agent/calibration-contracts/passive-report.v0.2.schema.json"
+        },
+        {
+          "path": "contracts/calibration-profile.v0.1.schema.json",
+          "blob": "30ba581d528d66011dca69d6ecd29da7ba1f22b5",
+          "local_copy": "services/module-agent/calibration-contracts/calibration-profile.v0.1.schema.json"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "ec2d73b95bc762f1dc84af7bf0548d9eaea756e0",
+          "local_copy": "services/module-agent/calibration-contracts/LICENSE"
+        }
+      ]
+    },
+    "cal_legacy": {
+      "repository": "OpenRGD/rgd-calibration",
+      "commit": "81700401e2fa6d370a86b6c1f5a48802bc5f1fc7",
+      "artifacts": [
+        {
+          "path": "contracts/passive-report.v0.2.schema.json",
+          "blob": "57399273afe9bb0482190e5e3db78f8daae0d2d6"
+        },
+        {
+          "path": "contracts/calibration-profile.v0.1.schema.json",
+          "blob": "30ba581d528d66011dca69d6ecd29da7ba1f22b5"
+        },
+        {
+          "path": "module.openrgd.json",
+          "blob": "47c85071640c574768d04a74c1832a14abf63a64"
+        }
+      ]
+    },
+    "cal_candidate": {
+      "repository": "OpenRGD/rgd-calibration",
+      "commit": "292d42aab5e04392b736693233811734bffb603e",
+      "artifacts": [
+        {
+          "path": "contracts/passive-report.v0.2.schema.json",
+          "blob": "8c5080a7e36b728581caaa9332d7dea5e8659f41",
+          "local_copy": "services/module-agent/calibration-contracts/passive-report.v0.2.schema.json"
+        },
+        {
+          "path": "contracts/calibration-profile.v0.1.schema.json",
+          "blob": "30ba581d528d66011dca69d6ecd29da7ba1f22b5",
+          "local_copy": "services/module-agent/calibration-contracts/calibration-profile.v0.1.schema.json"
+        }
+      ]
+    },
+    "cal_replay": {
+      "repository": "OpenRGD/rgd-calibration",
+      "commit": "d4ead1d0907530c210a4350027521ceb87377fbb",
+      "artifacts": [
+        {
+          "path": "scripts/test_d4a_parallel_install.py",
+          "blob": "40b6c1ad58fcb3693c11e11f2c7ea307ade1e7ec"
+        }
+      ]
+    },
+    "visual_director": {
+      "repository": "OpenRGD/rgd-visual-feedback",
+      "commit": "1cd2d4ba5b86dba428a89e18b1e31317db82cc6b",
+      "artifacts": [
+        {
+          "path": "contracts/cognitive-expression-proposal.v0.1-candidate.schema.json",
+          "blob": "743dc5aa012008ad217d5450f72f6f102c8d325b"
+        },
+        {
+          "path": "contracts/expression-director-step.v0.1-candidate.schema.json",
+          "blob": "1fdba7c709f8c6c3015f89332e8d14836d664224"
+        },
+        {
+          "path": "contracts/eye-compose-input.v0.1-candidate.schema.json",
+          "blob": "bf841ced5544f551a099a9550b7e608937f1b4ef"
+        },
+        {
+          "path": "contracts/eye-expression.v0.1-candidate.schema.json",
+          "blob": "61191bd26100385499184b2eed5242f4b1ac81dd"
+        },
+        {
+          "path": "contracts/eye-pack.v0.1-candidate.schema.json",
+          "blob": "25ba5df31d193cd907f186be928d300e72051b84"
+        },
+        {
+          "path": "contracts/visual-catalog-snapshot.v0.1-candidate.schema.json",
+          "blob": "ffa14ec2cbf101001b0a423d6e9af62c8b5a12cb"
+        },
+        {
+          "path": "contracts/visual-studio-profile.v0.1-candidate.schema.json",
+          "blob": "08426a2325cdb763720b9943b4aa1bdd34d46a30"
+        },
+        {
+          "path": "contracts/visual-studio-profile.v0.2-candidate.schema.json",
+          "blob": "0a602c7c6236ebee9086b36935eecc3da200f410"
+        },
+        {
+          "path": "packs/eyes/core-v0.1.json",
+          "blob": "fa803d7f79e5d20f5f2f7206add7c329405b0cfc",
+          "local_copy": "apps/web/src/fixtures/visual-core-eye-pack.v01.json"
+        }
+      ]
+    },
+    "visual_status": {
+      "repository": "OpenRGD/rgd-visual-feedback",
+      "commit": "2bc1374a17739f607851c8a0197d98a9b78f81cb",
+      "artifacts": [
+        {
+          "path": "contracts/ri-status-report.v0.1-candidate.schema.json",
+          "blob": "fe6d2e13cbc7386fbcf0a3d0e3cbb4361a8fb4b2"
+        },
+        {
+          "path": "contracts/voice-event.v0.1-candidate.schema.json",
+          "blob": "4414eb5e887a9d002ce5ef9103533c079c4b86f6"
+        }
+      ]
+    },
+    "periph": {
+      "repository": "OpenRGD/rgd-periph",
+      "commit": "a36c2d7c42b0bb3f4b2e4c78b42b999be0fac6cd",
+      "artifacts": [
+        {
+          "path": "contracts/console/v1/peripheral-action-result.v0.1-candidate.schema.json",
+          "blob": "82b47c4d006bbdb96af00a12304723c9d3bf98bc",
+          "local_copy": "contracts/console/v1/peripheral-action-result.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-action.v0.1-candidate.schema.json",
+          "blob": "e4b363f59a1e2130c54994e013440874847b00eb",
+          "local_copy": "contracts/console/v1/peripheral-action.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-host-allowlist.v0.1-candidate.schema.json",
+          "blob": "bdf69f984d08021bb5101e8f7f790bf1ba143aaa",
+          "local_copy": "contracts/console/v1/peripheral-host-allowlist.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-descriptor.v0.1-candidate.schema.json",
+          "blob": "84ba411243c08ebbf06a0de22759d913d40ed6ec",
+          "local_copy": "contracts/console/v1/peripheral-descriptor.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-status.v0.1-candidate.schema.json",
+          "blob": "ec083ccec48ba47c1d9726480bac149ca6fb3e3c",
+          "local_copy": "contracts/console/v1/peripheral-status.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-host-request.v0.1-candidate.schema.json",
+          "blob": "7a2dc7286f43ac4932b89a70910934fcf6efe69b",
+          "local_copy": "contracts/console/v1/peripheral-host-request.v0.1-candidate.schema.json"
+        },
+        {
+          "path": "contracts/console/v1/peripheral-host-response.v0.1-candidate.schema.json",
+          "blob": "b24fe1ad725547e19fae64ec7cc37d4d04efc49e",
+          "local_copy": "contracts/console/v1/peripheral-host-response.v0.1-candidate.schema.json"
+        }
+      ]
+    },
+    "ri": {
+      "repository": "OpenRGD/rgd-reality-ingress",
+      "commit": "5372f758df79c93fc887f3858d878635447f4a4d",
+      "artifacts": [
+        {
+          "path": "contracts/consumer-observation-ref.v0.1-candidate.schema.json",
+          "blob": "3d92e074e71593bf6db0a735394c628ea131668d"
+        }
+      ]
+    }
+  },
+  "local_contracts": [
+    {
+      "path": "contracts/console/voice-readiness.v0.1-candidate.schema.json",
+      "blob": "d80be83c9a13a4b73b5af96339a17f9171baa154"
+    },
+    {
+      "path": "contracts/console/v1/calibration-inspection.v0.4b.schema.json",
+      "blob": "e8b63fd9c38e2f09e6edeab75f03fd5b20450e8a"
+    },
+    {
+      "path": "contracts/console/v1/calibration-inspection.versioned.v0.1-candidate.schema.json",
+      "blob": "0858596b8a59da566e9cb2171c13ef873a6b6d43"
+    },
+    {
+      "path": "services/manager-client/Cargo.lock",
+      "blob": "4314958ae672266849e27e8772a6356ddfd846fd"
+    }
+  ],
+  "consumers": {
+    "body": {
+      "mode": "local_nominal_projection",
+      "owners": [
+        "core_model"
+      ],
+      "scope": "robot_model"
+    },
+    "calibration": {
+      "mode": "existing_passive_api_agent",
+      "owners": [
+        "cal_schema",
+        "cal_legacy",
+        "cal_candidate",
+        "cal_replay",
+        "registry_legacy"
+      ],
+      "scope": "robot_model_digest_version"
+    },
+    "visual": {
+      "mode": "native_offline_editor_and_isolated_synthetic_lab",
+      "owners": [
+        "visual_director",
+        "visual_status"
+      ],
+      "scope": "declared_robot_and_local_workspace"
+    },
+    "periph": {
+      "mode": "offline_replay_only",
+      "owners": [
+        "periph"
+      ],
+      "scope": "robot_peripheral_request_revision"
+    },
+    "reality_ingress": {
+      "mode": "offline_correlation_only",
+      "owners": [
+        "ri"
+      ],
+      "scope": "source_sample_and_stored_ref"
+    },
+    "manager": {
+      "mode": "isolated_same_uid_read_only_consumer_candidate",
+      "owners": [
+        "core_manager_abi",
+        "manager_service",
+        "registry_legacy",
+        "registry_preview"
+      ],
+      "scope": "owner_abi_request_and_host"
+    },
+    "voice": {
+      "mode": "manual_console_owned_report",
+      "owners": [],
+      "scope": "declared_robot_report",
+      "owner_runtime_pin": null
+    }
+  },
+  "boundaries": {
+    "production_release": false,
+    "hardware_acceptance": false,
+    "actuation_enabled": false,
+    "automatic_fallback": false,
+    "new_live_transport": false,
+    "manager_runtime_cutover": false,
+    "canonical_adoption": false
+  },
+  "manager_cargo_lock": {
+    "path": "services/manager-client/Cargo.lock",
+    "blob": "4314958ae672266849e27e8772a6356ddfd846fd",
+    "sha256": "19903027dd76d978eefc86a6490e612a4a0ead2841212c945d4c9d0da7fcf704"
+  }
+}

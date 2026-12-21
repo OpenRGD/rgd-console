@@ -1,0 +1,50 @@
+{
+  "milestone": "CONSOLE-027B",
+  "status": "source_candidate_not_a_release",
+  "previous_rc": "6c9118427b8d86f25ccfdb941d88d476cde9ad1d",
+  "director_head": "2fd9f8ea6bbd13501218c1165a9e6bbcabb0d3c9",
+  "common_ancestor": "2046d0142ced9f7a5dd600764bdfd191a023d0c0",
+  "exact_union_commit": "f177e1301bddf894ce3447bc96d31724cef3ad1f",
+  "exact_union_tree": "dc4386dd20db623977c9d1cb1c6379f4c7d9bb3e",
+  "rc_only_paths": 77,
+  "director_only_paths": 40,
+  "overlap_paths": 0,
+  "integrated_director_prs": [
+    {
+      "pr": 25,
+      "head": "92d4781221d65735d95a603aa10108943a499f43"
+    },
+    {
+      "pr": 26,
+      "head": "dca171b1aa32aa87e0ab9fbeb188d74e6692dec1"
+    },
+    {
+      "pr": 27,
+      "head": "0b17e368b7565af333d6ce3ba249ba278b7640b1"
+    },
+    {
+      "pr": 28,
+      "head": "0d46ff5935701347a64e5b2ca3e40fdf8cc1c93f"
+    },
+    {
+      "pr": 29,
+      "head": "2fd9f8ea6bbd13501218c1165a9e6bbcabb0d3c9"
+    }
+  ],
+  "previous_component_manifest": "release/console-025a.json",
+  "owner_dependencies": {
+    "visual_director": "1cd2d4ba5b86dba428a89e18b1e31317db82cc6b",
+    "visual_status": "2bc1374a17739f607851c8a0197d98a9b78f81cb",
+    "gallery_pack_blob": "fa803d7f79e5d20f5f2f7206add7c329405b0cfc"
+  },
+  "boundaries": {
+    "normal_console": 8088,
+    "integrated_rc_lab": 8188,
+    "isolated_synthetic_director": 3111,
+    "normal_simulation_endpoint": false,
+    "shared_robot_context": false,
+    "production_release": false,
+    "actuation_enabled": false,
+    "hardware_acceptance": false
+  }
+}

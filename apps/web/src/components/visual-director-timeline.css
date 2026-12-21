@@ -1,0 +1,28 @@
+/* Playback renders the exact selected snapshot. No extra decorative motion. */
+.ve-director-snapshot .ve-iris-breathe,
+.ve-director-snapshot .ve-iris-scan {
+  animation: none !important;
+}
+
+/* Time scale preserves original offsets; sample chips preserve access to zero-width samples. */
+.ve-trace-track {
+  position: relative; height: 38px; background: #111e2b;
+  border: 1px solid #354657; border-radius: 7px; overflow: hidden;
+}
+.ve-trace-block {
+  position: absolute; top: 0; bottom: 0; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis;
+  border: 1px solid #8493a166; border-radius: 3px;
+  font-size: 10px; font-weight: 700; line-height: 1;
+}
+.ve-trace-state { color: #fff; text-shadow: 0 1px 3px #000, 0 0 4px #000; }
+.ve-trace-social { color: #e9d5ff; background: #5b377c; }
+.ve-trace-block[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #40fad2; }
+.ve-trace-block:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.ve-trace-cursor {
+  position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%);
+  background: #40fad2; box-shadow: 0 0 4px #000; pointer-events: none; z-index: 2;
+}
+.ve-compact-output .ve-expressive-pair { padding: 8px; gap: 8px; }
+.ve-compact-output .ve-expressive-screen { border-width: 2px; }
+.ve-compact-output .ve-expressive-screen-tag { font-size: 6px; }

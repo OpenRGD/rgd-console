@@ -110,8 +110,15 @@ docker exec "$console" mkdir -m 700 /tmp/local
 docker exec "$browser" mkdir -m 700 /tmp/qualification
 # No network publication or access to a second role's state/identity.
 for id in "$manager" "$console" "$browser"; do
-    test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")" = '{}'
+    case "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")" in
+        '{}'|null) ;;
+        *) echo "Unexpected port publication" >&2; exit 1 ;;
+    esac
+    test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$id")" = true
 done
+test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$manager")" = none
+test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$console")" = "container:$manager"
+test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$browser")" = "container:$manager"
 docker exec "$console" sh -ec 'test "$(id -u)" = 24002; test ! -e /tmp/state; test ! -e /tmp/manager; test ! -e /var/run/docker.sock'
 docker exec "$browser" sh -ec 'test "$(id -u)" = 24003; test ! -e /tmp/state; test ! -e /tmp/manager; test ! -e /tmp/console; test ! -e /tmp/local; test ! -e /var/run/docker.sock'
 docker exec -i "$manager" python - <<'PY'

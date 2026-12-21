@@ -20,10 +20,11 @@ async function wait(name){
  }
 }
 const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
-const legacyRequests=[],mutations=[];
+const legacyRequests=[],mutations=[],downloads=[];
 let autonomous=true;
 const context=await browser.newContext({viewport:{width:1360,height:900}});
 const page=await context.newPage();
+page.on('download',download=>downloads.push(download));
 page.on('request',req=>{
  const path=new URL(req.url()).pathname;
  if(autonomous&&path==='/api/v1/modules/catalog')legacyRequests.push(path);
@@ -89,12 +90,31 @@ try{
  await surface.getByRole('button',{name:/org\.openrgd\.calibration · 0\.2\.0/}).click();
  await surface.getByTestId('manager-lifecycle').getByText('Disabilitato',{exact:true}).waitFor();
  await surface.getByText('Stato operativo: non accertato.',{exact:true}).waitFor();
+ const preparation=surface.getByTestId('manager-installation-draft');
+ await preparation.getByText('Autorizzazione non disponibile',{exact:true}).waitFor();
+ const mode=preparation.getByLabel('Modalità richiesta',{exact:true});
+ const exportButton=preparation.getByRole('button',{name:'Esporta richiesta JSON',exact:true});
+ assert.equal(await exportButton.isDisabled(),true);
+ for(const value of ['source_only','build']){
+  await mode.selectOption(value);
+  const [download]=await Promise.all([page.waitForEvent('download'),exportButton.click()]);
+  await download.saveAs(control+'/request-'+value+'.json');
+  const bytes=readFileSync(control+'/request-'+value+'.json','utf8');
+  assert.deepEqual(JSON.parse(bytes),{schema_version:'openrgd.legacy-install-request.v0.1-candidate',...key,mode:value,grants_authority:false});
+  await preparation.getByRole('status').filter({hasText:'Nessun job inviato'}).waitFor();
+ }
+ assert.equal(downloads.length,2);
+ console.log('PASS exact non-authorizing request downloads in both modes; actual Manager revalidated');
  // Actual UI cursor pagination through 17 audited owner job records.
  await surface.getByRole('button',{name:'Operazioni',exact:true}).click();
  await surface.getByText('Pagina 1',{exact:true}).waitFor();
  assert.equal(await surface.getByText('Annullato',{exact:true}).count(),16);
  assert.equal(await surface.getByRole('button',{name:'Precedente',exact:true}).isDisabled(),true);
  await surface.getByRole('button',{name:'Successiva',exact:true}).click();
+ await surface.getByText('Pagina 2',{exact:true}).waitFor();
+ await surface.getByText('In coda',{exact:true}).waitFor();
+ await surface.getByText('Richiesta registrata; nessuna installazione eseguita.',{exact:true}).waitFor();
+ await surface.getByRole('button',{name:'Aggiorna operazioni',exact:true}).click();
  await surface.getByText('Pagina 2',{exact:true}).waitFor();
  await surface.getByText('In coda',{exact:true}).waitFor();
  assert.equal(await surface.getByRole('button',{name:'Successiva',exact:true}).isDisabled(),true);
@@ -117,9 +137,19 @@ try{
  await http(inventory,405,undefined,'HEAD');
  assert.deepEqual(legacyRequests,[]);assert.deepEqual(mutations,[]);
  console.log('PASS native UI inventory, lifecycle, job pagination and HTTP/authority guards');
+ // Keep a selected release and pending non-authorizing mode across the outage.
+ await surface.getByRole('button',{name:/Catalogo ·/}).click();
+ await surface.getByRole('button',{name:/org\.openrgd\.calibration · 0\.2\.0/}).click();
+ await surface.getByText('Stato operativo: non accertato.',{exact:true}).waitFor();
+ await mode.selectOption('source_only');
  mark('active-ok');
 
- await wait('offline');await unavailable('owner stopped');mark('offline-ok');
+ await wait('offline');
+ await exportButton.click();
+ await preparation.getByRole('alert').filter({hasText:'Nessun file esportato'}).waitFor();
+ assert.equal(downloads.length,2);
+ console.log('PASS disconnected Manager: no stale request export');
+ await unavailable('owner stopped');mark('offline-ok');
  await wait('stale');await unavailable('owner replaced, relay still bound to old instance');mark('stale-ok');
  await wait('rebound');
  const second=readFileSync(control+'/rebound-instance','utf8').trim();

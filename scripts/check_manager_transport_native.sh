@@ -243,13 +243,36 @@ signal_browser legacy
 wait_browser complete
 docker exec "$browser" cat /tmp/browser.log
 stop_process "$console" web TERM
+# CI harness transfers only the two actual browser request files for owner
+# parser/prepare qualification. No browser access to the owner prefix.
+for mode in source_only build; do
+    docker exec "$browser" cat "/tmp/qualification/request-$mode.json" | docker exec -i "$manager" sh -ec 'umask 077; cat > "/tmp/request-$1.json"' sh "$mode"
+done
 docker exec -i "$manager" python - <<'PY'
 from pathlib import Path
-from rgd_module_manager.installation import InstallationEngine, writer_lock
+from proposal import parse, digest
+from rgd_module_manager.installation import InstallationEngine, writer_lock, request_from_bytes
 from rgd_module_manager.jobs import JobJournal
+from rgd_registry import core
+from test_installation import inputs
 root = Path("/tmp/state")
-journal = JobJournal(InstallationEngine(root))
+engine = InstallationEngine(root)
+journal = JobJournal(engine)
 with journal._coordinator(), writer_lock(root):
+    for mode in ("source_only", "build"):
+        raw = Path("/tmp/request-"+mode+".json").read_bytes()
+        request = request_from_bytes(raw)
+        assert request == {"schema_version":"openrgd.legacy-install-request.v0.1-candidate",
+                           "module_id":"org.openrgd.calibration","module_version":"0.2.0",
+                           "mode":mode,"grants_authority":False}
+        # Only the actual owner prepares the plan with independent fixture policy.
+        policy = inputs(root, core.entry(request["module_id"], request["module_version"]), mode)["policy_raw"]
+        plan = parse(engine.prepare(policy_raw=policy, request_raw=raw))
+        assert plan["request_sha256"] == digest(raw)
+        assert plan["mode"] == mode and plan["requires_explicit_approval"] is True
+        assert plan["grants_authority"] is False
+        assert plan["build_scripts_may_execute"] == (mode == "build")
+    print("PASS actual Manager parser and owner-only prepare on browser request bytes; no submit/run")
     assert not (root / "modules").exists()
     assert journal.path.read_bytes() == Path("/tmp/before").read_bytes()
     rows = journal.list()

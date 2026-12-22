@@ -38,7 +38,7 @@ try{
   assert.equal(v.mode,'isolated-lab');assert.equal(v.grants_authority,false);return v;
  }
  async function post(action,extras={}){
-  return page.evaluate(async({action,extras})=>{const r=await fetch('/manager-install-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extras})});return {status:r.status(),body:await r.json()};},{action,extras});
+  return page.evaluate(async({action,extras})=>{const r=await fetch('/manager-install-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extras})});return {status:r.status,body:await r.json()};},{action,extras});
  }
  await ready(prepare);assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
  assert.equal((await post('approve')).status,400);

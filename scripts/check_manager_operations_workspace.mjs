@@ -34,8 +34,17 @@ try{
  const run=view.getByRole('button',{name:'Esegui installazione',exact:true});
  const ready=async btn=>{await btn.waitFor();await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===label&&!b.disabled),await btn.textContent());};
  async function state(){
-  const v=await page.evaluate(async()=>{const r=await fetch('/manager-install-api',{cache:'no-store'});return r.json();});
-  assert.equal(v.mode,'isolated-lab');assert.equal(v.grants_authority,false);return v;
+  // A prior explicit refresh can still be in flight while an already rendered
+  // receipt is visible. Serialize the test's additional GET with UI reads.
+  await ready(refresh);
+  const end=Date.now()+15000;
+  for(;;){
+   const response=await page.evaluate(async()=>{const r=await fetch('/manager-install-api',{cache:'no-store'});return {status:r.status,body:await r.json()};});
+   const v=response.body;
+   if(response.status===409&&v.error==='WORKSPACE_BUSY'&&Date.now()<end){await delay(100);continue;}
+   assert.equal(v.mode,'isolated-lab','read failed: '+String(v.error));
+   assert.equal(v.grants_authority,false);return v;
+  }
  }
  async function post(action,extras={}){
   return page.evaluate(async({action,extras})=>{const r=await fetch('/manager-install-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extras})});return {status:r.status,body:await r.json()};},{action,extras});

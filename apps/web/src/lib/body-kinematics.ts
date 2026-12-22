@@ -10,7 +10,7 @@ export interface NominalBone {
 }
 export interface NominalBody {
   state:'empty'|'invalid'|'partial'|'nominal'; root:string|null;
-  bones:NominalBone[]; links:{id:string;position:Vec3}[];
+  bones:NominalBone[]; links:{id:string;position:Vec3;rotation:Quaternion}[];
   omitted:{jointId:string;reason:'missing_transform'|'unsupported_joint'|'unresolved_parent'|'numeric_limit'}[];
   reason:string|null; declaredJoints:number; physicalPoseVerified:false;
 }
@@ -89,13 +89,13 @@ export function nominalBody(model:NominalInput|null):NominalBody{
       bones.push({jointId:joint.id,parentLink:id,childLink:child,from:parent.position,to:position});
     }
   }
-  return {state:omitted.length?'partial':'nominal',root,bones,links:[...frames].map(([id,frame])=>({id,position:frame.position})),
+  return {state:omitted.length?'partial':'nominal',root,bones,links:[...frames].map(([id,frame])=>({id,position:frame.position,rotation:frame.rotation})),
     omitted,reason:null,declaredJoints,physicalPoseVerified:false};
 }
 
 /** Display fit does not change source positions in meters. */
-export function fitNominalBody(body:NominalBody){
-  const points=body.links.map(x=>x.position);
+export function fitNominalBody(body:NominalBody,extra:readonly Vec3[]=[]){
+  const points=[...body.links.map(x=>x.position),...extra];
   if(!points.length)return {center:[0,0,0] as Vec3,scale:1};
   const low:Vec3=[...points[0]],high:Vec3=[...points[0]];
   for(const point of points)for(let i=0;i<3;i++){low[i]=Math.min(low[i],point[i]);high[i]=Math.max(high[i],point[i]);}

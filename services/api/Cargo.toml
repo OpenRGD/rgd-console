@@ -17,6 +17,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json"] }
 sha2 = "0.10"
 zip = { version = "2.4", default-features = false, features = ["deflate"] }
 json5 = "0.4"
+jsonschema = { version = "=0.33.0", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

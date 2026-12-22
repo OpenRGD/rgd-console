@@ -3,3 +3,4 @@
 export const CAL_PINS = {"0.2.0":"81700401e2fa6d370a86b6c1f5a48802bc5f1fc7","0.2.1":"292d42aab5e04392b736693233811734bffb603e"} as const;
 export const VISUAL_DIRECTOR_COMMIT = '1cd2d4ba5b86dba428a89e18b1e31317db82cc6b' as const;
 export const PERIPH_CONTRACT_COMMIT = 'a36c2d7c42b0bb3f4b2e4c78b42b999be0fac6cd' as const;
+export const EVOL_COMPARISON_COMMIT = 'f7788983d1f20320b5e1d2dea353e1acb75099b1' as const;

@@ -4,9 +4,9 @@ import { Canvas,useFrame,useThree,type ThreeEvent } from '@react-three/fiber';
 import { Component,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode } from 'react';
 import { PerspectiveCamera,Quaternion,Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { ImportedModel } from '@/lib/contracts';
-import { nominalBody,fitNominalBody,toDisplay,type Vec3 } from '@/lib/body-kinematics';
+import { nominalBody,fitNominalBody,toDisplay,type Vec3,type NominalInput } from '@/lib/body-kinematics';
 import { BODY_FOV_DEG,BODY_VIEWS,bodyCameraFit,type BodyView } from '@/lib/body-camera';
+import {useBodyVisualAssets,VisualAssetControls,BodyMeshes,type VisualAssetSource} from './body-visual-assets';
 
 const CAMERA={position:[3,-3,2] as Vec3,fov:BODY_FOV_DEG,near:.01,far:2000,up:[0,0,1] as Vec3};
 const GL={antialias:true,powerPreference:'low-power' as const};
@@ -88,16 +88,20 @@ function ProjectedLabels({links,nodes,enabled}:{links:DisplayLink[];nodes:Map<st
  });
  return null;
 }
-export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{model:ImportedModel|null;selectedJoint?:string|null;onSelectJoint?:(joint:string|null)=>void}){
- const body=useMemo(()=>nominalBody(model),[model]),fit=useMemo(()=>fitNominalBody(body),[body]);
+export default function BodyViewport({model,selectedJoint=null,onSelectJoint,assetSource}:{model:(NominalInput & {model_id?:string})|null;selectedJoint?:string|null;onSelectJoint?:(joint:string|null)=>void;assetSource?:VisualAssetSource}){
+ const body=useMemo(()=>nominalBody(model),[model]);
+ const assets=useBodyVisualAssets(assetSource,body);
+ const assetPoints=useMemo(()=>assets.state?.meshes.flatMap(m=>m.points)??[],[assets.state]);
+ const fit=useMemo(()=>fitNominalBody(body,assetPoints),[body,assetPoints]);
  const [request,setRequest]=useState<ViewRequest>({view:'isometric',sequence:0});
  const [showLabels,setShowLabels]=useState(false);
+ const [showSkeleton,setShowSkeleton]=useState(true);
  const nodes=useRef(new Map<string,HTMLSpanElement>()).current;
  const links=useMemo(()=>{
   const byChild=new Map(body.bones.map(b=>[b.childLink,b.jointId]));
   return body.links.map(link=>({id:link.id,position:toDisplay(link.position,fit),jointId:byChild.get(link.id)??null}));
  },[body,fit]);
- const points=useMemo(()=>links.map(l=>l.position),[links]);
+ const points=useMemo(()=>[...links.map(l=>l.position),...assetPoints.map(p=>toDisplay(p,fit))],[links,assetPoints,fit]);
  const selected=selectedJoint&&model?.joints.some(j=>j.id===selectedJoint)?selectedJoint:null;
  const selectedBone=body.bones.find(b=>b.jointId===selected);
  const labels=useMemo(()=>[...links].sort((a,b)=>Number(b.jointId===selected&&selected!==null)-Number(a.jointId===selected&&selected!==null)).slice(0,MAX_LABELS),[links,selected]);
@@ -105,10 +109,12 @@ export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{m
  const select=(joint:string|null)=>{if(joint===null||model?.joints.some(j=>j.id===joint))onSelectJoint?.(joint);};
  const choose=(view:BodyView)=>setRequest(prev=>({view,sequence:prev.sequence+1}));
  return <div className="space-y-3">
+  {assetSource&&show&&<VisualAssetControls source={assetSource} state={assets.state} requested={assets.requested} onChange={assets.setRequested}/>}
   {show&&<div className="space-y-2 rounded-xl border border-line bg-[#0d1822] p-3">
    <div role="group" aria-label="Viste del modello nominale" className="flex flex-wrap items-center gap-2">
     {BODY_VIEWS.map(v=><button key={v.id} type="button" title={v.hint} onClick={()=>choose(v.id)} className={buttonStyle}>{v.label}</button>)}
     <button type="button" className={buttonStyle} onClick={()=>choose(request.view)}>Reinquadra</button>
+    {assets.state?.meshes.length? <label className="inline-flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={showSkeleton} onChange={e=>setShowSkeleton(e.target.checked)}/> Scheletro</label>:null}
     <label className="ml-auto inline-flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={showLabels} onChange={e=>setShowLabels(e.target.checked)}/> Nomi link</label>
    </div>
    <p className="text-[11px] leading-5 text-muted">Trascina per ruotare · rotella/pinch per zoom · tasto destro o Shift + trascina per spostare. Le viste seguono gli assi locali, non un fronte fisico verificato.</p>
@@ -120,8 +126,9 @@ export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{m
      <color attach="background" args={['#0a121b']}/>
      <ambientLight intensity={1.2}/><directionalLight position={[2,-2,4]} intensity={1.5}/>
      <axesHelper args={[.45]} position={links.find(l=>l.id===body.root)?.position??[0,0,0]}/>
-     {body.bones.map(b=><Bone key={b.jointId} jointId={b.jointId} from={toDisplay(b.from,fit)} to={toDisplay(b.to,fit)} selected={b.jointId===selected} onSelect={select}/>)}
-     {links.map(link=>{
+     <BodyMeshes state={assets.state} fit={fit} onSelect={select}/>
+     {(showSkeleton||!assets.state?.meshes.length)&&body.bones.map(b=><Bone key={b.jointId} jointId={b.jointId} from={toDisplay(b.from,fit)} to={toDisplay(b.to,fit)} selected={b.jointId===selected} onSelect={select}/>)}
+     {(showSkeleton||!assets.state?.meshes.length)&&links.map(link=>{
       const highlighted=selected!==null&&link.jointId===selected;
       return <mesh key={link.id} position={link.position} onClick={e=>pick(e,link.jointId,select)}>
        <sphereGeometry args={[highlighted ? .065 : .037,12,8]}/><meshStandardMaterial color={highlighted?'#ffbe72':link.id===body.root?'#63e5c0':'#f3bf72'} emissive={highlighted?'#a35a20':'#000000'} emissiveIntensity={highlighted ? .7 : 0}/>
@@ -144,7 +151,7 @@ export default function BodyViewport({model,selectedJoint=null,onSelectJoint}:{m
   </div>}
   <div className="rounded-lg border border-line px-4 py-3 text-xs leading-5 text-slate-300">
    <strong>{body.bones.length}/{body.declaredJoints} trasformazioni proiettate</strong> · {body.declaredJoints-body.bones.length} non risolte
-   <p className="mt-1 text-muted">Origine matematica, zero cinematico di riferimento (non verifica dei limiti), scala adattata alla vista. Punti e segmenti sono origini dei frame, non mesh, collisioni o posizione fisica.</p>
+   <p className="mt-1 text-muted">Origine matematica, zero cinematico di riferimento (non verifica dei limiti), scala adattata alla vista. Punti e segmenti rappresentano le origini dei frame. Le mesh eventualmente caricate sono riferimenti visuali, non collisioni o posizione fisica.</p>
    {showLabels&&show&&<p className="mt-1 text-muted">Etichette: massimo {MAX_LABELS}, sovrapposizioni nascoste. La topologia dichiarata resta completa nell'inventario.</p>}
    {body.omitted.length>0&&<details className="mt-2"><summary className="cursor-pointer text-amber">Trasformazioni non disponibili</summary><ul className="mt-2 max-h-32 overflow-auto space-y-1">{body.omitted.map(x=><li key={x.jointId} className="break-all">{x.jointId}: {x.reason.replaceAll('_',' ')}</li>)}</ul></details>}
    {body.state==='invalid'&&<p className="text-amber">Topologia non rappresentabile: {body.reason}.</p>}

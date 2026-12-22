@@ -16,6 +16,8 @@ import { BodyEncoderPanel } from './body-encoder-panel';
 import { describeNominalRpy } from '@/lib/model-metadata';
 import { ModuleManager } from './module-manager';
 import { OperatorWorkbench } from './operator-workbench';
+import { HistoricalComparisonPanel } from './historical-comparison-panel';
+import {resolveConsumerModel} from '@/lib/workspace-context';
 import { EmptyState, EventTimeline, measurementText, MetricTile, Panel, Pill, SectionHeading, SourceBadge, StateBlock, useNow } from './ui';
 
 const BodyViewport = dynamic(() => import('./body-viewport'), { ssr: false, loading: () => <div className="h-[370px] animate-pulse rounded-xl bg-elevated" /> });
@@ -127,16 +129,23 @@ export function Electronics({ robot, snapshot, history }: ConsoleData) {
 
 export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
   const now=useNow();
-  const {selectedRobot,selectedModel,modelStatus}=useConsole();
+  const {selectedRobot,selectedModel,modelStatus,workspaceScope}=useConsole();
   const model=selectedRobot?.id===robot.id?selectedModel:null;
+  const resolved=selectedRobot&&workspaceScope?resolveConsumerModel(selectedRobot,model,modelStatus,workspaceScope):null;
+  const assetSource=resolved?.status==='ready'?{robotId:robot.id,modelId:resolved.model.model_id,sourceDigest:resolved.digest,scopeKey:resolved.scopeKey}:undefined;
   const [selectedJoint,setSelectedJoint]=useState<string|null>(null);
+  const [bodyView,setBodyView]=useState<'current'|'evolution'>('current');
   const error=modelStatus==='unavailable';
   const joint = model?.joints.find(j => j.id === selectedJoint) ?? null;
   return <>
     <SectionHeading overline="02 / EMBODIMENT" title="Body" description="Modello corporeo dichiarato e telemetria osservata sono livelli distinti. Nessuna posa viene stimata senza trasformazioni e misure sufficienti." extra={<SourceBadge kind={robot.kind} />} />
     {error && <div role="alert" className="mb-4 rounded-lg border border-rose-400/30 bg-rose-500/10 p-4 text-xs text-rose-200">Il modello RGD non è disponibile in questo momento.</div>}
+    <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Vista del corpo">
+      {([['current','Modello corrente'],['evolution','Evolution']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={bodyView===id} onClick={()=>setBodyView(id)} className={'min-h-11 rounded-lg border px-4 py-2 text-sm '+(bodyView===id?'border-mint/50 bg-mint/10 text-mint':'border-line text-slate-300 hover:bg-white/5')}>{label}</button>)}
+    </div>
+    {bodyView==='current'?<>
     <div className="grid gap-5 xl:grid-cols-[1.55fr_.8fr]">
-      <Panel title="3D workspace" subtitle="Origini dei frame dal modello RGD · nessuna posa fisica" action={<Pill tone="amber">MODELLO NOMINALE</Pill>}><div className="p-4"><BodyViewport model={model} key={robot.id+':'+(model?.model_id??'empty')} selectedJoint={joint?.id??null} onSelectJoint={setSelectedJoint}/></div></Panel>
+      <Panel title="3D workspace" subtitle="Origini dei frame dal modello RGD · nessuna posa fisica" action={<Pill tone="amber">MODELLO NOMINALE</Pill>}><div className="p-4"><BodyViewport model={model} assetSource={assetSource} key={assetSource?.scopeKey??robot.id+':empty'} selectedJoint={joint?.id??null} onSelectJoint={setSelectedJoint}/></div></Panel>
       <Panel title={model ? 'Joint topology · RGD' : 'Articolazioni'} subtitle={model ? 'Selezione del modello teorico, non comando motorio' : 'Nessun profilo RGD associato'}>
         {model?.joints.length ? <div className="max-h-[425px] overflow-y-auto divide-y divide-line">{model.joints.map(item => <button type="button" key={item.id} onClick={() => setSelectedJoint(item.id)} className={`flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-white/[.04] ${selectedJoint === item.id ? 'bg-mint/[.06]' : ''}`}><span><span className="mono block break-all text-xs font-medium text-slate-100">{item.id}</span><span className="mt-1 block text-[11px] text-muted">{item.parent_link ?? '—'} → {item.child_link ?? '—'}</span></span><ArrowRight size={16} className={selectedJoint === item.id ? 'text-mint' : 'text-muted'} /></button>)}</div> : <EmptyState title="Nessuna topologia importata" message="Per caricare link e joint vai su Onboarding e importa un profilo RGD; il simulatore non inventa una descrizione corporea." icon={<BoxIcon size={21} />} />}
         <div className="soft-divider px-5 py-5"><div className="eyebrow">DETTAGLIO JOINT</div>{joint ? <div className="mt-3 space-y-2 text-xs"><div className="flex justify-between gap-2"><span className="text-muted">Tipo dichiarato</span><span className="mono">{joint.joint_type ?? '—'}</span></div><div className="flex justify-between gap-2"><span className="text-muted">Limiti nominali</span><span className="mono">{joint.lower_limit ?? '?'} … {joint.upper_limit ?? '?'} rad</span></div><div className="flex justify-between gap-2"><span className="text-muted">RPY nominale (rad)</span><span className="mono">{describeNominalRpy(joint.origin_rpy_rad)}</span></div><div className="flex justify-between gap-2"><span className="text-muted">Posa fisica</span><span className="text-amber">Non verificata</span></div></div> : <p className="mt-2 text-xs text-muted">Seleziona un joint dichiarato dal profilo RGD.</p>}</div>
@@ -145,6 +154,7 @@ export function Body({ robot, snapshot, streamStatus }: ConsoleData) {
     <div className="mt-5"><BodyEncoderPanel model={model} snapshot={snapshot} robotId={robot.id} physicalRobot={robot.kind==='physical'} connected={streamStatus==='live'} now={now} selectedJoint={joint?.id??null}/></div>
     {model && <div className="mt-6"><ModelSummary model={model} /></div>}
     {!model && <div className="mt-4 rounded-xl border border-line p-4 text-xs text-muted">{robot.rgd_model_id?'Il modello associato è in caricamento o non disponibile.':'Il robot selezionato non ha ancora un profilo RGD associato.'} Apri <Link className="font-semibold text-mint hover:underline" href="/onboarding">Onboarding</Link> per consultare il registro.</div>}
+    </>:<HistoricalComparisonPanel robot={selectedRobot?.id===robot.id?selectedRobot:null} model={model} status={modelStatus} workspaceScope={workspaceScope}/>}
   </>;
 }
 

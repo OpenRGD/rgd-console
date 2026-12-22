@@ -1,5 +1,5 @@
 /** Universal nominal source-only kinematic tree projection. No telemetry input. */
-import type { ImportedModel, RgdJoint } from './contracts';
+import type { RgdJoint } from './contracts';
 import { nominalRpy } from './model-metadata.ts';
 
 export type Vec3 = [number, number, number];
@@ -38,7 +38,9 @@ const add=(a:Vec3,b:Vec3):Vec3=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
  * safe pose (zero may be outside nominal limits). Missing transforms block
  * their subtrees. The root is an arbitrary local mathematical reference.
  */
-export function nominalBody(model:Pick<ImportedModel,'links'|'joints'>|null):NominalBody{
+export type NominalJointInput = Pick<RgdJoint,'id'|'joint_type'|'parent_link'|'child_link'|'origin_xyz_m'|'origin_rpy_rad'>;
+export type NominalInput = {links:readonly {id:string}[];joints:readonly NominalJointInput[]};
+export function nominalBody(model:NominalInput|null):NominalBody{
   const declaredJoints=Array.isArray(model?.joints)?model.joints.length:0;
   const blank=(state:NominalBody['state'],reason:string):NominalBody=>({
     state,root:null,bones:[],links:[],omitted:[],reason,declaredJoints,physicalPoseVerified:false,
@@ -48,7 +50,7 @@ export function nominalBody(model:Pick<ImportedModel,'links'|'joints'>|null):Nom
   if(model.links.length>MAX_PREVIEW_LINKS||model.joints.length>MAX_PREVIEW_LINKS)return blank('invalid','Modello oltre il budget della vista');
   if(!model.joints.length)return blank('empty','Nessuna articolazione dichiarata');
   const links=new Set<string>(),ids=new Set<string>(),incoming=new Set<string>();
-  const children=new Map<string,RgdJoint[]>();
+  const children=new Map<string,NominalJointInput[]>();
   for(const link of model.links){
     if(!link||!validId(link.id)||links.has(link.id))return blank('invalid','Link assente o duplicato');
     links.add(link.id);

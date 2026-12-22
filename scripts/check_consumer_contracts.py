@@ -59,7 +59,7 @@ def sha(value):
 def validate_lock(lock):
     require(lock["format_version"] == 1 and lock["status"] == "source_candidate_not_a_release", "unsupported consumer lock")
     required = {"core_model", "core_manager_abi", "manager_service", "registry_legacy", "registry_preview",
-                "cal_schema", "cal_legacy", "cal_candidate", "cal_replay", "visual_director", "visual_status", "periph", "ri"}
+                "cal_schema", "cal_legacy", "cal_candidate", "cal_replay", "visual_director", "visual_status", "periph", "ri", "evol_comparison"}
     require(set(lock["owners"]) == required, "missing or unknown dependency")
     require(all(lock["boundaries"].get(k) is False for k in
                 ("production_release", "hardware_acceptance", "actuation_enabled", "automatic_fallback",
@@ -83,7 +83,8 @@ def generated(lock):
             "// Local consumer pins, not Registry state or authorization.\n"
             f"export const CAL_PINS = {cal} as const;\n"
             f"export const VISUAL_DIRECTOR_COMMIT = '{o['visual_director']['commit']}' as const;\n"
-            f"export const PERIPH_CONTRACT_COMMIT = '{o['periph']['commit']}' as const;\n").encode()
+            f"export const PERIPH_CONTRACT_COMMIT = '{o['periph']['commit']}' as const;\n"
+            f"export const EVOL_COMPARISON_COMMIT = '{o['evol_comparison']['commit']}' as const;\n").encode()
 
 
 def check_local(lock, root=ROOT):

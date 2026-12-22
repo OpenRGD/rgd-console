@@ -1,0 +1,64 @@
+name: CONSOLE-EVOL native detached comparison
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'services/api/src/model_import.rs'
+      - 'scripts/*evol*'
+      - 'scripts/fixtures/evol-e5-owner-artifact.zip.b64'
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - '.github/workflows/evol-consumer.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'services/api/src/model_import.rs'
+      - 'scripts/*evol*'
+      - 'scripts/fixtures/evol-e5-owner-artifact.zip.b64'
+      - 'release/consumer-contracts.v0.1.json'
+      - 'scripts/check_consumer_contracts.py'
+      - '.github/workflows/evol-consumer.yml'
+permissions:
+  contents: read
+jobs:
+  owner-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: f7788983d1f20320b5e1d2dea353e1acb75099b1
+          path: .upstream/evol
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: dcc860d94a31cc4da573c0c9d2a741e2ceae791a
+          path: .upstream/evol_integrated
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the shared consumer pin and integrated Core schema
+        run: |
+          python scripts/check_consumer_contracts.py --owner evol_comparison .upstream/evol
+          cmp .upstream/evol/contracts/evolution/v0.2.0/schemas/console-comparison.schema.json .upstream/evol_integrated/contracts/evolution/v0.2.0/schemas/console-comparison.schema.json
+          git merge-base --is-ancestor e6252cccc6665a2316f07bd016edd5dc64d591cc HEAD
+          git merge-base --is-ancestor 3bf52597667787c6eaca660c0df6b99c1b8a9ca8 HEAD
+          python scripts/unpack_evol_owner_fixture.py "$RUNNER_TEMP/evol"
+      - name: Import the actual owner RGD and check both nominal previews
+        env:
+          EVOL_CONSOLE_EXPORT_DIR: ${{ runner.temp }}/evol
+          CONSOLE_BODY_FIXTURE_ZIP: ${{ runner.temp }}/evol/reference.rgd
+          CONSOLE_BODY_FIXTURE_JSON: ${{ runner.temp }}/evol/imported.json
+        run: |
+          cargo test --manifest-path services/api/Cargo.toml model_import::tests::export_nominal_body_fixture -- --ignored --exact --nocapture
+          npm install --prefix apps/web --no-package-lock --no-save --ignore-scripts --no-audit --no-fund ajv@8.17.1
+          node --experimental-strip-types --test scripts/check_evol_consumer.mjs

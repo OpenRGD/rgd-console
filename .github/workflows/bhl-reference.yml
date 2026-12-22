@@ -69,7 +69,7 @@ jobs:
           python .upstream/visual-assets/tools/check_visual_asset_bundle.py "$RUNNER_TEMP/bhl-a/bhl-v1-reference.rgd"
           python -m pip freeze > "$RUNNER_TEMP/bhl-a/toolchain.txt"
           python -c 'from zipfile import ZipFile;from pathlib import Path;import os;p=Path(os.environ["RUNNER_TEMP"])/"bhl-a";z=ZipFile(p/"bhl-v1-reference.rgd");(p/"manifest.json").write_bytes(z.read("assets/visual/manifest.json"));(p/"LICENCE").write_bytes(z.read("source/LICENCE"))'
-          mv .upstream "$RUNNER_TEMP/bhl-inputs"
+          # Retain exact checkouts at their checkout paths for action cleanup.
       - name: Verify actual imported frames and GLB binary geometry
         run: |
           export CONSOLE_BODY_FIXTURE_ZIP="$RUNNER_TEMP/bhl-a/bhl-v1-reference.rgd"

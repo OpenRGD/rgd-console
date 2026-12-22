@@ -102,6 +102,10 @@ def compact(points,faces):
     area=np.linalg.norm(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)
     faces=faces[area>1e-16]
     require(len(faces)>0,"no nondegenerate triangles")
+    # STL triangle soup can repeat identical faces, including reversed duplicates.
+    # Preserve the first winding rather than counting a coincident surface twice.
+    _,first=np.unique(np.sort(faces,axis=1),axis=0,return_index=True)
+    faces=faces[np.sort(first)]
     used,inverse=np.unique(faces.reshape(-1),return_inverse=True)
     return np.ascontiguousarray(points[used],dtype=np.float64),np.ascontiguousarray(inverse.reshape(-1,3),dtype=np.int32)
 
@@ -118,25 +122,53 @@ def mesh_from_stl(raw):
 
 def lod(points,faces):
     src_points,src_faces=points,faces
-    if len(faces)>MAX_FACES or len(points)>MAX_VERTICES:
-        target=min(MAX_FACES,len(faces)-1)
-        for _ in range(12):
+    lo,hi=src_points.min(0),src_points.max(0)
+    extent=float((hi-lo).max())
+    require(extent>0,"empty source extent")
+    tolerance=max(.005,.04*extent)
+    def accept(p,f):
+        if not (0<len(f)<=MAX_FACES and 3<=len(p)<=MAX_VERTICES and np.isfinite(p).all()):
+            return None
+        drift=max(float(np.abs(p.min(0)-lo).max()),float(np.abs(p.max(0)-hi).max()))
+        return drift if drift<=tolerance else None
+    direct=accept(points,faces)
+    if direct is not None:
+        return points,faces,direct,"exact_vertex_weld",None
+    # Prefer actual QEM simplification. Some real CAD triangle soups have
+    # disconnected/non-manifold sheets that do not converge to target count.
+    target=min(MAX_FACES,len(faces)-1)
+    for _ in range(10):
+        if target<16:break
+        try:
             p,f=fast_simplification.simplify(np.array(src_points,copy=True),np.array(src_faces,copy=True),target_count=target,agg=7.0)
             require(np.isfinite(p).all(),"simplifier produced nonfinite vertices")
             p,f=compact(p,f)
-            if len(p)<=MAX_VERTICES and len(f)<=MAX_FACES:
-                points,faces=p,f
-                break
-            target=int(target*.75)
-            require(target>=16,"cannot fit geometry budget")
-        else:
-            raise ValueError("LOD could not fit consumer budgets")
-    require(0<len(faces)<=MAX_FACES and 3<=len(points)<=MAX_VERTICES,"LOD budget exceeded")
-    lo,hi=src_points.min(0),src_points.max(0)
-    drift=max(float(np.abs(points.min(0)-lo).max()),float(np.abs(points.max(0)-hi).max()))
-    # Coarse bounding-box sanity only, not Hausdorff/surface accuracy.
-    require(drift<=max(.005,.04*float((hi-lo).max())),"LOD bounding box drift exceeds coarse preview tolerance")
-    return points,faces,drift
+            drift=accept(p,f)
+            if drift is not None:
+                return p,f,drift,"qem",None
+        except (ValueError,RuntimeError,IndexError):
+            pass
+        target=int(target*.75)
+    # Deterministic spatial vertex clustering, using only original triangles
+    # mapped to centroids; no invented primitive or shape. Reduce only until
+    # the existing budgets are met. Record the cell width and bounding drift.
+    for i in range(32):
+        cell=extent/2048*(1.3**i)
+        if cell>min(.03,extent*.20):break
+        grid=np.floor((src_points-lo)/cell+.5).astype(np.int64)
+        _,index=np.unique(grid,axis=0,return_inverse=True)
+        index=index.reshape(-1)
+        n=int(index.max())+1
+        counts=np.bincount(index,minlength=n)
+        p=np.stack([np.bincount(index,weights=src_points[:,j],minlength=n)/counts for j in range(3)],axis=1)
+        try:
+            p,f=compact(p,index[src_faces])
+        except ValueError:
+            continue
+        drift=accept(p,f)
+        if drift is not None:
+            return p,f,drift,"vertex_cluster",cell
+    raise ValueError(f"LOD could not fit consumer budgets: vertices={len(src_points)} triangles={len(src_faces)} extent={extent:.6f}m")
 
 def glb(points,faces,rgba):
     # Inverse of the viewer's explicit +90 degree X rotation. STL source
@@ -199,7 +231,9 @@ def build(source_root, output):
             rgba=vector(visual.find("material/color"),"rgba",[.65,.65,.65,1.0])
             require(all(0<=x<=1 for x in rgba),"invalid source RGBA")
             src_points,src_faces,count=mesh_from_stl(raw)
-            points,faces,drift=lod(src_points,src_faces)
+            print(f"Converting {name}: {len(src_points)} welded vertices / {len(src_faces)} distinct triangles",flush=True)
+            points,faces,drift,method,cell=lod(src_points,src_faces)
+            print(f"LOD {name}: {method}, {len(points)} vertices / {len(faces)} triangles, bounds drift {drift:.6f}m",flush=True)
             data=glb(points,faces,rgba)
             asset_id=name.removesuffix(".stl");link_id=link.get("name")
             path="assets/visual/"+asset_id+".glb"
@@ -213,13 +247,13 @@ def build(source_root, output):
             checks.append({"asset_id":asset_id,"link_id":link_id,"source_git_blob":pin["git_blob"],"source_sha256":sha(raw),
                            "source_triangles":count,"source_non_degenerate_triangles":len(src_faces),"source_vertices":len(src_points),
                            "vertices":len(points),"triangles":len(faces),"glb_sha256":sha(data),"glb_bytes":len(data),
-                           "bounds_drift_m":drift,"source_rgba":rgba,"model_from_gltf_column_major":model_from_gltf.T.reshape(-1).tolist()})
+                           "bounds_drift_m":drift,"lod_method":method,"cluster_cell_m":cell,"source_rgba":rgba,"model_from_gltf_column_major":model_from_gltf.T.reshape(-1).tolist()})
     require(seen==set(by_name) and len(assets)==26 and len({a["link_id"] for a in assets})==26,"incomplete real asset set")
     manifest={"schema_version":"rgd.visual-assets.v0.1-candidate","evidence_class":"UPSTREAM_MODEL_REFERENCE_UNVERIFIED",
               "source_profile_ref":"berkeley_humanoid_lite_v1:"+lock["commit"],"coordinate_frame":{"up_axis":"Z_UP","forward_axis":"X_FORWARD","linear_unit":"m","angular_unit":"rad"},
               "assets":assets,"attribution":[{"id":"BHL_UPSTREAM","name":"Berkeley Humanoid Lite contributors","license":"CC-BY-SA-4.0",
                   "source":"https://github.com/"+lock["repository"]+"/tree/"+lock["commit"],
-                  "modifications":"STL vertex deduplication, QEM preview LOD, Y-up GLB conversion, opaque reference RGB; original visual origins retained."}],
+                  "modifications":"STL vertex/face deduplication, QEM or spatial clustering preview LOD, Y-up GLB, opaque source RGB; visual origins retained."}],
               "notes":"Source-only nominal reference, not Paky-01 as-built, physical pose or collision geometry. CC BY-SA 4.0; source/LICENCE contains license."}
     files["assets/visual/manifest.json"]=encoded(manifest)
     report={"schema_version":"console.bhl-reference-build.v0.1","source_repo":lock["repository"],"source_commit":lock["commit"],"urdf_sha256":sha(urdf),

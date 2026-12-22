@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Box3,Euler,Matrix4,Mesh,Quaternion,Vector3,type Object3D} from 'three';
+import {Box3,Matrix4,Mesh,type Object3D} from 'three';
+import {visualPlacement} from '@/lib/body-asset-transform';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import type {ThreeEvent} from '@react-three/fiber';
 import type {NominalBody,Vec3,fitNominalBody} from '@/lib/body-kinematics';
@@ -33,13 +34,6 @@ async function sha(b:Uint8Array):Promise<string>{
 }
 function dispose(scene:Object3D){
  scene.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
-}
-function placement(frame:NominalBody['links'][number],row:Row){
- const q=new Quaternion().setFromEuler(new Euler(...row.origin_rpy_rad,'ZYX'));
- return new Matrix4().compose(new Vector3(...frame.position),new Quaternion(...frame.rotation),new Vector3(1,1,1))
-  .multiply(new Matrix4().compose(new Vector3(...row.origin_xyz_m),q,new Vector3(...row.mesh_scale_xyz)))
-  // Explicit preview convention: glTF Y-up -> model Z-up / X-forward.
-  .multiply(new Matrix4().makeRotationX(Math.PI/2));
 }
 function bounds(scene:Object3D,transform:Matrix4):Vec3[]{
  scene.updateMatrixWorld(true);
@@ -99,7 +93,7 @@ async function collect(source:VisualAssetSource,body:NominalBody,signal:AbortSig
    const meshes:Mesh[]=[];scene.traverse(o=>{if(o instanceof Mesh)meshes.push(o);});
    need(meshes.length===1&&meshes[0].geometry.getAttribute('position').count===info.vertices);
    if(!meshes[0].geometry.getAttribute('normal'))meshes[0].geometry.computeVertexNormals();
-   const transform=placement(frame,row),points=bounds(scene,transform);
+   const transform=visualPlacement(frame,row),points=bounds(scene,transform);
    const item={row,scene,transform,points,jointId:body.bones.find(x=>x.childLink===row.link_id)?.jointId??null};
    owned.push(item);state.meshes.push(item);scene=null;vertices+=info.vertices;triangles+=info.triangles;
   }catch{if(scene)dispose(scene);signal.throwIfAborted();state.skipped.push(row.asset_id+': caricamento GLB non riuscito.');}

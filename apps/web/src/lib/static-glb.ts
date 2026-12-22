@@ -31,14 +31,26 @@ export function validateStaticGlb(raw:ArrayBuffer):StaticGlbInfo{
  if(n===0||n>256*1024||n%4!==0||end+8>raw.byteLength||u(end+4)!==0x004e4942||u(end)%4!==0||end+8+u(end)!==raw.byteLength)bad();
  const binStart=end+8,binSize=u(end);
  const json=parseVisualJson(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(raw,20,n)),256*1024);
- const g=keys(json,['asset','scene','scenes','nodes','meshes','buffers','bufferViews','accessors'],['asset','scene','scenes','nodes','meshes','buffers','bufferViews','accessors']);
+ const g=keys(json,['asset','scene','scenes','nodes','meshes','buffers','bufferViews','accessors','materials'],['asset','scene','scenes','nodes','meshes','buffers','bufferViews','accessors']);
  const asset=keys(g.asset,['version','generator','copyright'],['version']);
  if(asset.version!=='2.0'||g.scene!==0)bad();str(asset.generator);str(asset.copyright);
  const scene=keys(list(g.scenes,1)[0],['nodes','name'],['nodes']);str(scene.name);
  if(JSON.stringify(scene.nodes)!=='[0]')bad();
  const node=keys(list(g.nodes,1)[0],['mesh','name'],['mesh']);str(node.name);if(node.mesh!==0)bad();
  const mesh=keys(list(g.meshes,1)[0],['primitives','name'],['primitives']);str(mesh.name);
- const prim=keys(list(mesh.primitives,1)[0],['attributes','indices','mode'],['attributes']);
+ const prim=keys(list(mesh.primitives,1)[0],['attributes','indices','mode','material'],['attributes']);
+ // Optional single opaque uniform material, no texture, extension or shader.
+ if(g.materials!==undefined){
+  if(prim.material!==0)bad();
+  const material=keys(list(g.materials,1)[0],['name','pbrMetallicRoughness'],['pbrMetallicRoughness']);
+  str(material.name);
+  const pbr=keys(material.pbrMetallicRoughness,['baseColorFactor','metallicFactor','roughnessFactor'],['baseColorFactor']);
+  const rgba=vector(pbr.baseColorFactor,4);
+  if(rgba.some(v=>v<0||v>1)||rgba[3]!==1)bad();
+  for(const name of ['metallicFactor','roughnessFactor']){
+   const value=pbr[name];if(value!==undefined&&(typeof value!=='number'||!Number.isFinite(value)||value<0||value>1))bad();
+  }
+ }else if(prim.material!==undefined)bad();
  if(prim.mode!==undefined&&prim.mode!==4)bad();
  const attrs=keys(prim.attributes,['POSITION','NORMAL'],['POSITION']);
  const buffer=keys(list(g.buffers,1)[0],['byteLength'],['byteLength']);

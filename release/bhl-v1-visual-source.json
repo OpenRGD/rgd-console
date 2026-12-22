@@ -1,0 +1,151 @@
+{
+  "schema_version": "console.bhl-v1-visual-source.v0.1",
+  "repository": "HybridRobotics/berkeley-humanoid-lite-assets",
+  "commit": "fc90fedd008b1e56a22e3c5221548d6b24f49707",
+  "model_root": "data/robots/berkeley_humanoid/berkeley_humanoid_lite",
+  "urdf": {
+    "path": "data/robots/berkeley_humanoid/berkeley_humanoid_lite/urdf/berkeley_humanoid_lite.urdf",
+    "git_blob": "13261c106eff81726e1d788d3ccf671a246a6fb3"
+  },
+  "license": {
+    "path": "LICENCE",
+    "git_blob": "7d4f96c54aa155a17387e64501c50b6a0469932c",
+    "id": "CC-BY-SA-4.0"
+  },
+  "mesh_count": 26,
+  "source_bytes": 43315884,
+  "meshes": [
+    {
+      "name": "base_visual.stl",
+      "git_blob": "24fcc429455c5f2a20f153a6658ebbf93019b845",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "imu_2_visual.stl",
+      "git_blob": "f7b65f42731faeadb2f4ef4241fd0afdae6a0bce",
+      "size_bytes": 29884
+    },
+    {
+      "name": "arm_left_shoulder_pitch_visual.stl",
+      "git_blob": "b881f804eb3298f69a7cd75ac768775a6fcca4e2",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_left_shoulder_roll_visual.stl",
+      "git_blob": "8b14eeec777cc5bb1a902b17070471985d58e670",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_left_shoulder_yaw_visual.stl",
+      "git_blob": "16d63da00dce0fb449debf12f75cf62bca67240e",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_left_elbow_pitch_visual.stl",
+      "git_blob": "c0752a847d2251f24304daa1a30a4076400dea74",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_left_elbow_roll_visual.stl",
+      "git_blob": "a61d7d24ea792adf7daf79c7e52ef1070e45f3e1",
+      "size_bytes": 14484
+    },
+    {
+      "name": "arm_left_hand_link_visual.stl",
+      "git_blob": "19d2419eda4566b0a8f774d63aba443424246a26",
+      "size_bytes": 1140184
+    },
+    {
+      "name": "arm_right_shoulder_pitch_visual.stl",
+      "git_blob": "751b0601dce61aa5ffe27271964fc386a58bab9e",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_right_shoulder_roll_visual.stl",
+      "git_blob": "c905859e2ff7f897f8565397dc5e31a0f5791bb3",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_right_shoulder_yaw_visual.stl",
+      "git_blob": "e344adb21335e65c9f6237bf89f813c655b4104e",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_right_elbow_pitch_visual.stl",
+      "git_blob": "a66e7fb637d9aaa9f6941d2dacdc650eeaebbbf2",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "arm_right_elbow_roll_visual.stl",
+      "git_blob": "f30cafc47704bcc17f85fbbcf20f9f49f95fb513",
+      "size_bytes": 14484
+    },
+    {
+      "name": "arm_right_hand_link_visual.stl",
+      "git_blob": "2e5ae367027846bb483555ac2468d086b50b0ccc",
+      "size_bytes": 1140184
+    },
+    {
+      "name": "leg_left_hip_roll_visual.stl",
+      "git_blob": "8cd2dec7b697cc07b8e0c55e5aca5f2c197b3192",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_left_hip_yaw_visual.stl",
+      "git_blob": "da4bba7f5ca73cb838cf56292b7ce7ebf752b3a0",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_left_hip_pitch_visual.stl",
+      "git_blob": "040f8774fc5090bc4ba63575112e950fd970d0ea",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_left_knee_pitch_visual.stl",
+      "git_blob": "a9151d2339f892d56b57ebfa0356597ce5b7fe4a",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "leg_left_ankle_pitch_visual.stl",
+      "git_blob": "a5676a2df9c34d8f2819766f4c253a782025bee2",
+      "size_bytes": 565684
+    },
+    {
+      "name": "leg_left_ankle_roll_visual.stl",
+      "git_blob": "5e99b8b5ec7f9fce6f2161f463feeb4347eedf55",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "leg_right_hip_roll_visual.stl",
+      "git_blob": "c9567dd0bc6130c20b230d136dd4ca370b740d8f",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_right_hip_yaw_visual.stl",
+      "git_blob": "679c8b8650fbec90801837461b0568c36a5bd9d6",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_right_hip_pitch_visual.stl",
+      "git_blob": "43cf75b91eeb88290dceb137be847e8222f2c431",
+      "size_bytes": 2097184
+    },
+    {
+      "name": "leg_right_knee_pitch_visual.stl",
+      "git_blob": "0ff337573485c99bf2e26943e9d4d4c7dd0bf333",
+      "size_bytes": 2097084
+    },
+    {
+      "name": "leg_right_ankle_pitch_visual.stl",
+      "git_blob": "0c43e43cd6ffa555f82258642b59e8b504c9a4cc",
+      "size_bytes": 565684
+    },
+    {
+      "name": "leg_right_ankle_roll_visual.stl",
+      "git_blob": "6ee3a9f1a2f501f08355504da0299d4e347e8187",
+      "size_bytes": 2097084
+    }
+  ],
+  "source_model_only": true,
+  "as_built_verified": false
+}

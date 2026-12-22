@@ -38,3 +38,12 @@ test('link rotation remains the composed source frame; visual bounds expand view
  assert.deepEqual(toDisplay([3,0,0],f),[1,0,0]);
  assert.equal(body.physicalPoseVerified,false);
 });
+
+test('optional opaque uniform material is admitted without allowing texture or shader features',()=>{
+ const material={pbrMetallicRoughness:{baseColorFactor:[.4,.5,.6,1],metallicFactor:0,roughnessFactor:.8}};
+ const add=g=>{g.materials=[structuredClone(material)];g.meshes[0].primitives[0].material=0;};
+ assert.deepEqual(validateStaticGlb(fixture(add)),{vertices:3,triangles:1});
+ for(const change of [g=>g.materials[0].pbrMetallicRoughness.baseColorTexture={index:0},g=>g.materials[0].extensions={},g=>g.materials[0].pbrMetallicRoughness.baseColorFactor[3]=.5,g=>g.meshes[0].primitives[0].material=1,g=>g.materials[0].pbrMetallicRoughness.roughnessFactor=2]){
+  assert.throws(()=>validateStaticGlb(fixture(g=>{add(g);change(g);})));
+ }
+});

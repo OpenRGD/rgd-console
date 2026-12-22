@@ -106,8 +106,8 @@ function transport(c,method,params){
  return new Promise((resolve,reject)=>{
   // Fixed owner module, trusted provisioned paths. No shell, no request-derived
   // argv/env, no operator identity or inheritance of the parent environment.
-  const child=execFile(c.python,['-B','-m','rgd_module_manager.operation_transport','--identity',c.identity,'--port',String(c.port),'call'],{
-   encoding:'utf8',timeout:15000,killSignal:'SIGKILL',maxBuffer:66000,env:{PATH:'/usr/bin:/bin',LANG:'C',PYTHONDONTWRITEBYTECODE:'1',PYTHONPATH:c.modulePaths.join(':')}
+  const child=execFile(c.python,['-B','-s','-P','-m','rgd_module_manager.operation_transport','--identity',c.identity,'--port',String(c.port),'call'],{
+   cwd:'/',encoding:'utf8',timeout:15000,killSignal:'SIGKILL',maxBuffer:66000,env:{PATH:'/usr/bin:/bin',LANG:'C',PYTHONDONTWRITEBYTECODE:'1',PYTHONPATH:c.modulePaths.join(':')}
   },(error,stdout)=>{
    try{
     const reply=parseVisualJson(stdout,65536);

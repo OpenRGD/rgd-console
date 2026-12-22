@@ -122,9 +122,9 @@ run_consumer(){
 run_consumer prepare > "$stage/intent.json"
 # The file is review data only (no credential, path, approval token). Operator
 # receives exact intent through stdin; independently reads actual owner review.
-cp "$root/scripts/check_manager_operations_operator.py" "$stage/code/operator.py"
-chmod 0644 "$stage/code/operator.py"
-role rgd-operator-ci "$python" "$stage/code/operator.py" "$stage/lab" "$port" "$instance" < "$stage/intent.json"
+cp "$root/scripts/check_manager_operations_operator.py" "$stage/code/check_manager_operations_operator.py"
+chmod 0644 "$stage/code/check_manager_operations_operator.py"
+role rgd-operator-ci "$python" -B -s -P "$stage/code/check_manager_operations_operator.py" "$stage/lab" "$port" "$instance" < "$stage/intent.json"
 sudo chown 24002:24002 "$stage/intent.json"
 run_consumer submit > "$stage/queued.json"
 role rgd-manager-ci test ! -e "$stage/lab/state/modules"

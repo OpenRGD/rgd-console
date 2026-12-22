@@ -24,5 +24,13 @@ jobs:
           persist-credentials: false
       - name: Verify the exact candidate asset contract
         run: python scripts/check_consumer_contracts.py --owner visual_assets .upstream/visual_assets
+      - name: Actual Core checker on bounded GLB source archives
+        run: |
+          python scripts/unpack_evol_owner_fixture.py "$RUNNER_TEMP/evol-source"
+          python scripts/prepare_visual_assets_fixture.py "$RUNNER_TEMP/evol-source/reference.rgd" "$RUNNER_TEMP/visual-fixtures"
+          python .upstream/visual_assets/tools/check_visual_asset_bundle.py "$RUNNER_TEMP/visual-fixtures/static.rgd"
+          for name in external bad-hash; do
+            if python .upstream/visual_assets/tools/check_visual_asset_bundle.py "$RUNNER_TEMP/visual-fixtures/$name.rgd"; then exit 1; fi
+          done
       - name: Rust bounded archive and asset verification
         run: cargo test --manifest-path services/api/Cargo.toml visual_assets::tests -- --nocapture

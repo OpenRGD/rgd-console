@@ -69,7 +69,7 @@ export function validateStaticGlb(raw:ArrayBuffer):StaticGlbInfo{
   return {view,start:binStart+views[view].start+offset,count,component,type:type as string,length,low,high};
  });
  const position=int(attrs.POSITION,0,accessors.length-1),normal=attrs.NORMAL===undefined?null:int(attrs.NORMAL,0,accessors.length-1),indices=prim.indices===undefined?null:int(prim.indices,0,accessors.length-1);
- const used=[position,...normal===null?[]:[normal],...indices===null?[]:[indices]];
+ const used=[position,...(normal===null?[]:[normal]),...(indices===null?[]:[indices])];
  if(new Set(used).size!==used.length||used.length!==accessors.length||new Set(accessors.map(a=>a.view)).size!==views.length||views.length!==accessors.length)bad();
  const pos=accessors[position];
  if(pos.component!==5126||pos.type!=='VEC3'||pos.count<3||views[pos.view].target===34963||!pos.low||!pos.high)bad();

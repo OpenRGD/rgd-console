@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
-import {useEffect,useState,type ReactNode} from 'react';
-import {ArrowRight,Blocks,RefreshCw,Search,ShieldCheck} from 'lucide-react';
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import {ArrowRight,Blocks,Download,RefreshCw,Search,ShieldCheck} from 'lucide-react';
 import {MANAGER_BRIDGE,SOURCE_LABEL,bridgeMessage,keyOf,label,type BridgeReply,type Inventory,type Lifecycle,type Jobs,type DiscoverySource,type ManagerEntry} from '@/lib/manager-bridge-contract';
 import {Panel,Pill,SectionHeading} from './ui';
+import {installationDraft,refreshedInstallationDraft,encodeInstallationDraft,draftBlockMessage,operationExplanation,type InstallMode} from '@/lib/module-installation-draft';
 
 async function read(params:Record<string,string>,signal:AbortSignal):Promise<BridgeReply>{
  const res=await fetch('/manager-api?'+new URLSearchParams(params),{signal,cache:'no-store'});
@@ -36,7 +37,7 @@ export function ManagerSurface({legacy}:{legacy:ReactNode}){
  const inventory=result?.mode==='autonomous'&&result.state==='ok'&&result.view==='inventory'?result:null;
  const unavailable=result?.mode==='autonomous'&&result.state==='unavailable'?result.code:error;
  return <section aria-label="Autonomous Module Manager" data-testid="autonomous-manager">
-  <SectionHeading overline="MODULES / OPENRGD" title="Module Manager" description="Consulta le release, lo stato locale e le operazioni registrate dal Manager autonomo." extra={<Pill tone="neutral"><ShieldCheck size={13}/> Sola lettura</Pill>}/>
+  <SectionHeading overline="MODULES / OPENRGD" title="Module Manager" description="Consulta le release, prepara richieste esatte e segui le operazioni registrate dal Manager autonomo." extra={<Pill tone="neutral"><ShieldCheck size={13}/> Sola lettura</Pill>}/>
   <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
    <div><p className="text-sm font-semibold">Manager autonomo</p><p className="mt-1 text-xs text-muted">Software del sistema · non stato operativo del robot</p></div>
    <div className="flex flex-wrap items-center gap-2">
@@ -48,7 +49,7 @@ export function ManagerSurface({legacy}:{legacy:ReactNode}){
   </div>
   {loading?<p role="status" className="p-5 text-xs text-muted">Interrogo il Manager…</p>:unavailable?<Notice code={unavailable}/>:inventory?<InventoryView key={inventory.instance+':'+source+':'+revision} data={inventory}/>:<Notice code="BACKEND_UNAVAILABLE"/>}
   <div className="mt-5 space-y-2 text-xs leading-5 text-muted">
-   <p>Le operazioni di installazione, attivazione e avvio non sono esposte dall'ABI attuale. Nessun passaggio automatico al Module Agent legacy.</p>
+   <p>L'ABI attuale consente lettura e preparazione locale delle richieste, non invio, installazione, attivazione o avvio. Nessun passaggio automatico al Module Agent legacy.</p>
    <p>Calibration Studio mantiene il suo percorso specialistico esistente, separato da questa vista. <Link className="text-mint hover:underline" href="/calibration">Apri Calibration Studio</Link></p>
   </div>
  </section>;
@@ -78,6 +79,55 @@ function InventoryView({data}:{data:Inventory}){
    </div>:<JobList data={data}/>}
  </>;
 }
+function InstallationRequestPanel({entry,data,life}:{entry:ManagerEntry;data:Inventory;life:Lifecycle|null}){
+ const [mode,setMode]=useState<InstallMode|''>('');
+ const [checking,setChecking]=useState(false);
+ const [message,setMessage]=useState<{kind:'success'|'error';text:string}|null>(null);
+ const active=useRef<AbortController|null>(null);
+ useLayoutEffect(()=>()=>{active.current?.abort();active.current=null;},[]);
+ const context=installationDraft(data,entry,life,'source_only');
+ const draft=installationDraft(data,entry,life,mode);
+ async function exportRequest(){
+  if(active.current||draft.kind!=='draft')return;
+  const controller=new AbortController();active.current=controller;setChecking(true);setMessage(null);
+  const current=()=>active.current===controller&&!controller.signal.aborted;
+  try{
+   const fresh=await read({view:'inventory',source:data.source_kind},controller.signal);
+   if(!current())return;
+   if(fresh.mode!=='autonomous'||fresh.state!=='ok'||fresh.view!=='inventory')throw Error('READ_FAILED');
+   if(fresh.instance!==data.instance||fresh.source_sha256!==data.source_sha256||fresh.source_kind!==data.source_kind){
+    setMessage({kind:'error',text:'Il servizio o il catalogo è cambiato. Aggiorna il Manager e seleziona nuovamente la release.'});return;
+   }
+   const status=await read({view:'lifecycle',instance:data.instance,module_id:entry.module_id,module_version:entry.module_version},controller.signal);
+   if(!current())return;
+   if(status.mode!=='autonomous'||status.state!=='ok'||status.view!=='lifecycle')throw Error('READ_FAILED');
+   const verified=refreshedInstallationDraft(data,entry,fresh,status,mode);
+   if(verified.kind!=='draft'){setMessage({kind:'error',text:draftBlockMessage[verified.reason]});return;}
+   const bytes=encodeInstallationDraft(verified.request);
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download=entry.module_id+'-'+entry.module_version+'-'+mode+'-request.json';
+   document.body.appendChild(link);
+   try{link.click();}finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   setMessage({kind:'success',text:'File della richiesta preparato. Nessun job inviato o installazione avviata.'});
+  }catch{if(current())setMessage({kind:'error',text:'Manager non raggiungibile o stato non verificabile. Nessun file esportato. Aggiorna il Manager.'});}
+  finally{if(current()){active.current=null;setChecking(false);}}
+ }
+ return <div data-testid="manager-installation-draft" className="space-y-3 rounded-xl border border-line bg-white/[.02] p-4">
+  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Preparazione installazione</h3><Pill tone="amber">Autorizzazione non disponibile</Pill></div>
+  <p className="text-xs leading-5 text-muted">Prepara il file di richiesta per questa release esatta. Il Manager deve ancora calcolare il piano, verificare la policy e ottenere l’approvazione dell’operatore. Non crea un job e non installa software.</p>
+  {context.kind==='blocked'?<p className="text-xs text-amber">{draftBlockMessage[context.reason]}</p>:<>
+   <label htmlFor="manager-install-mode" className="block text-xs font-medium text-slate-200">Modalità richiesta</label>
+   <select id="manager-install-mode" value={mode} disabled={checking} onChange={e=>{setMode(e.target.value as InstallMode|'');setMessage(null);}} className="w-full rounded-lg border border-line bg-[#111d28] px-3 py-2 text-sm text-slate-200">
+    <option value="">Scegli modalità…</option><option value="source_only">Solo sorgenti</option><option value="build">Compilazione</option>
+   </select>
+   {mode==='build'&&<p className="text-xs leading-5 text-amber">La compilazione può eseguire script di build. Richiede una policy e un consenso separati del Manager.</p>}
+   <button type="button" className={button+' w-full'} disabled={checking||draft.kind!=='draft'} onClick={()=>void exportRequest()}><Download size={15}/>{checking?'Verifica release…':'Esporta richiesta JSON'}</button>
+   <p className="text-[11px] leading-5 text-muted">La richiesta non è una concessione di autorità. Eventuali job attivi, compatibilità, policy e integrità saranno valutati dall’owner prima di qualsiasi operazione.</p>
+  </>}
+  {message&&<p role={message.kind==='error'?'alert':'status'} className={'text-xs leading-5 '+(message.kind==='error'?'text-amber':'text-mint')}>{message.text}</p>}
+ </div>;
+}
+
 function EntryDetails({entry,data}:{entry:ManagerEntry;data:Inventory}){
  const [life,setLife]=useState<Lifecycle|null>(null);
  const [error,setError]=useState<string|null>(null);
@@ -100,6 +150,7 @@ function EntryDetails({entry,data}:{entry:ManagerEntry;data:Inventory}){
    <div className="grid gap-2 sm:grid-cols-2" data-testid="manager-lifecycle">{([['Installazione','installation'],['Integrità','integrity'],['Compatibilità','compatibility'],['Attivazione','activation'],['Esecuzione','execution'],['Salute','health']] as const).map(([name,k])=><div key={k} className="rounded-lg border border-line p-3"><p className="text-[11px] text-muted">{name}</p><p className="mt-1 text-sm font-medium">{label(state[k])}</p></div>)}</div>
    {life?.status.recovery_required&&<p className="text-xs text-amber">Ripristino richiesto dal Manager.</p>}
    <p className="text-xs leading-5 text-muted">{life?'Stato operativo: non accertato.':data.source_kind==='CATALOG_PREVIEW'?'Stato locale non valutato nella fonte di anteprima.':'Ultima lettura del catalogo; lifecycle corrente non verificato.'}</p>
+   <InstallationRequestPanel entry={entry} data={data} life={life}/>
    {entry.dependencies!==null&&<div><h3 className="mb-2 text-xs font-semibold">Dipendenze dichiarate</h3>{entry.dependencies.length?entry.dependencies.map(d=><p key={keyOf(d)} className="mono break-all text-xs text-muted">{d.module_id} · {d.module_version}</p>):<p className="text-xs text-muted">Nessuna dipendenza dichiarata.</p>}</div>}
    <details className="text-xs text-muted"><summary>Identità e integrità</summary><p className="mt-2 mono break-all">Dichiarazione: {entry.declaration_sha256}</p>{state.binary_sha256&&<p className="mt-2 mono break-all">Binario: {state.binary_sha256}</p>}</details>
   </div>
@@ -107,6 +158,7 @@ function EntryDetails({entry,data}:{entry:ManagerEntry;data:Inventory}){
 }
 function JobList({data}:{data:Inventory}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
+ const [revision,reload]=useState(0);
  const cursor=cursors.at(-1)??null;
  const [jobs,setJobs]=useState<Jobs|null>(null);
  const [error,setError]=useState<string|null>(null);
@@ -119,10 +171,10 @@ function JobList({data}:{data:Inventory}){
    else setError(r.mode==='autonomous'&&r.state==='unavailable'?r.code:'BACKEND_UNAVAILABLE');
   }).catch(()=>{if(!controller.signal.aborted)setError('BACKEND_UNAVAILABLE');});
   return()=>controller.abort();
- },[data.instance,cursor]);
- return <Panel title="Operazioni registrate" subtitle="Journal persistente del Manager · nessun retry automatico">
+ },[data.instance,cursor,revision]);
+ return <Panel title="Operazioni registrate" subtitle="Journal persistente del Manager · nessun retry automatico" action={<button type="button" className={button} disabled={!jobs&&!error} onClick={()=>{setJobs(null);setError(null);reload(n=>n+1);}}><RefreshCw size={14}/> Aggiorna operazioni</button>}>
   <div className="p-4">{error?<Notice code={error}/>:!jobs?<p role="status" className="text-xs text-muted">Carico le operazioni…</p>:<>
-   <div className="divide-y divide-line">{jobs.jobs.map(j=><div key={j.job_id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{j.module_id} · {j.module_version}</p><p className="mt-1 mono break-all text-[11px] text-muted">{j.job_id} · {j.mode} · evento {j.event_sequence}</p><p className="mt-1 text-xs text-muted">{j.reason}</p>{j.receipt_sha256&&<details className="mt-1 text-xs text-muted"><summary>Ricevuta</summary><p className="break-all mono">{j.receipt_sha256}</p></details>}</div><Pill tone={j.state==='SUCCEEDED'?'mint':j.state==='RECOVERY_REQUIRED'||j.state==='FAILED'?'red':'neutral'}>{label(j.state)}</Pill></div>)}</div>
+   <div className="divide-y divide-line">{jobs.jobs.map(j=><div key={j.job_id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{j.module_id} · {j.module_version}</p><p className="mt-1 mono break-all text-[11px] text-muted">{j.job_id} · {j.mode} · evento {j.event_sequence}</p><p className="mt-1 text-xs text-slate-300">{operationExplanation(j)}</p><p className="mt-1 text-[11px] text-muted mono">{j.reason}</p>{j.receipt_sha256&&<details className="mt-1 text-xs text-muted"><summary>Ricevuta</summary><p className="break-all mono">{j.receipt_sha256}</p></details>}</div><Pill tone={j.state==='SUCCEEDED'?'mint':j.state==='RECOVERY_REQUIRED'||j.state==='FAILED'?'red':'neutral'}>{label(j.state)}</Pill></div>)}</div>
    {!jobs.jobs.length&&<p className="py-4 text-xs text-muted">Nessuna operazione registrata in questa pagina.</p>}
    <div className="mt-3 flex items-center justify-between gap-2"><button type="button" className={button} disabled={cursors.length===1} onClick={()=>{setJobs(null);setCursors(c=>c.slice(0,-1));}}>Precedente</button><span className="text-xs text-muted">Pagina {cursors.length}</span><button type="button" className={button} disabled={!jobs.next_after_job_id} onClick={()=>{if(jobs.next_after_job_id){setJobs(null);setCursors(c=>[...c,jobs.next_after_job_id]);}}}>Successiva</button></div>
    <p className="mt-3 text-xs text-muted">Paginazione del journal corrente, non uno snapshot immutabile.</p>

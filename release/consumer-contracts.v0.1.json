@@ -266,6 +266,21 @@
           "local_copy": "apps/web/src/fixtures/evol-console-comparison.v01.schema.json"
         }
       ]
+    },
+    "visual_assets": {
+      "repository": "OpenRGD/openrgd",
+      "commit": "41b0281752682421369d23dd61798d53c0b19434",
+      "artifacts": [
+        {
+          "path": "contracts/visual/v0.1.0/visual-assets.schema.json",
+          "blob": "779a0f8570a59fcfb72a95a69c25cf83eb4e15d7",
+          "local_copy": "services/api/src/visual-assets.schema.json"
+        },
+        {
+          "path": "tools/check_visual_asset_bundle.py",
+          "blob": "c66293301a258e0c8507babc104e1e85ae0c3c95"
+        }
+      ]
     }
   },
   "local_contracts": [
@@ -349,6 +364,13 @@
         "evol_comparison"
       ],
       "scope": "selected_workspace_archive_digest_explicit_review"
+    },
+    "cad": {
+      "mode": "verified_local_archive_preview_only",
+      "owners": [
+        "visual_assets"
+      ],
+      "scope": "robot_model_full_archive_digest"
     }
   },
   "boundaries": {

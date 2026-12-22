@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tokio::sync::broadcast;
-use crate::{model::{BindingDraft, ConsoleEvent, HostInventory, HostInventoryUpload, ImportedModel, ModuleManifest, RobotRecord, RobotKind, StreamFrame, TelemetrySnapshot, API_VERSION}, host_inventory, imu, model_import, module_manager, boot_manager, state::AppState};
+use crate::{model::{BindingDraft, ConsoleEvent, HostInventory, HostInventoryUpload, ImportedModel, ModuleManifest, RobotRecord, RobotKind, StreamFrame, TelemetrySnapshot, API_VERSION}, host_inventory, imu, model_import, visual_assets, module_manager, boot_manager, state::AppState};
 
 #[derive(Serialize)]
 struct ApiError { code: &'static str, message: String }
@@ -295,6 +295,52 @@ async fn robot_hal_declarations(
     Ok(Json(report))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VisualSourceQuery{source_sha256:String}
+
+async fn visual_bundle(state:&AppState,robot_id:&str,expected:&str)->Result<visual_assets::VisualBundle,HttpError>{
+    let model=state.model_for_robot(robot_id).await.ok_or_else(not_found)?;
+    if model.source_sha256!=expected || model.source_format!="openrgd-source-profile-zip"
+        || model.model_id.len()!=24 || !model.model_id.starts_with("rgd-")
+        || !model.model_id[4..].bytes().all(|b|b.is_ascii_hexdigit()) {
+        return Err(fail(StatusCode::CONFLICT,"visual_source_changed","Modello o archivio visuale non corrispondente"));
+    }
+    let path=state.data_dir.join("imports").join(format!("{}.zip",model.model_id));
+    let meta=tokio::fs::symlink_metadata(&path).await.map_err(|_|fail(StatusCode::NOT_FOUND,"archive_not_found","Archivio RGD originale non disponibile"))?;
+    if !meta.file_type().is_file()||meta.len()>model_import::MAX_UPLOAD_BYTES as u64{
+        return Err(fail(StatusCode::UNPROCESSABLE_ENTITY,"invalid_archive","Archivio non regolare o oltre il limite"));
+    }
+    use tokio::io::AsyncReadExt;
+    let file=tokio::fs::File::open(&path).await.map_err(|_|fail(StatusCode::NOT_FOUND,"archive_not_found","Archivio non disponibile"))?;
+    let mut raw=Vec::new();
+    file.take(model_import::MAX_UPLOAD_BYTES as u64+1).read_to_end(&mut raw).await
+        .map_err(|_|fail(StatusCode::UNPROCESSABLE_ENTITY,"invalid_archive","Archivio non leggibile"))?;
+    // CPU-bound validation and ZIP reads are kept off the async executor.
+    tokio::task::spawn_blocking(move||visual_assets::inspect(&raw,&model)).await
+        .map_err(|_|fail(StatusCode::INTERNAL_SERVER_ERROR,"visual_inspection_failed","Ispezione visuale non disponibile"))?
+        .map_err(|err|fail(StatusCode::UNPROCESSABLE_ENTITY,"visual_bundle_rejected",err))
+}
+
+async fn robot_visual_assets(Path(id):Path<String>,Query(q):Query<VisualSourceQuery>,State(state):State<AppState>)->Result<Response,HttpError>{
+    let bundle=visual_bundle(&state,&id,&q.source_sha256).await?;
+    let mut response=Json(bundle.report).into_response();
+    response.headers_mut().insert(header::CACHE_CONTROL,header::HeaderValue::from_static("no-store"));
+    Ok(response)
+}
+async fn robot_visual_blob(Path((id,asset_id)):Path<(String,String)>,Query(q):Query<VisualSourceQuery>,State(state):State<AppState>)->Result<Response,HttpError>{
+    let mut bundle=visual_bundle(&state,&id,&q.source_sha256).await?;
+    let asset=bundle.render.remove(&asset_id).ok_or_else(not_found)?;
+    let mut response=asset.data.into_response();
+    let headers=response.headers_mut();
+    headers.insert(header::CONTENT_TYPE,header::HeaderValue::from_static("model/gltf-binary"));
+    headers.insert(header::CACHE_CONTROL,header::HeaderValue::from_static("no-store"));
+    headers.insert("x-content-type-options",header::HeaderValue::from_static("nosniff"));
+    headers.insert("x-openrgd-asset-sha256",header::HeaderValue::from_str(&asset.sha).map_err(|_|not_found())?);
+    headers.insert("x-openrgd-source-sha256",header::HeaderValue::from_str(&bundle.report.source_sha256).map_err(|_|not_found())?);
+    Ok(response)
+}
+
 fn same_origin(headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(header::ORIGIN) else { return true; };
     let Ok(origin) = origin.to_str() else { return false; };
@@ -331,6 +377,8 @@ async fn import_model(
     }
     let inspected = model_import::inspect_bundle(contents.as_ref(), &name)
         .map_err(|err| fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid_rgd_profile", err))?;
+    visual_assets::inspect(contents.as_ref(), &inspected)
+        .map_err(|err| fail(StatusCode::UNPROCESSABLE_ENTITY, "visual_bundle_rejected", err))?;
     state.import_model(inspected, contents.as_ref()).await
         .map(|model| (StatusCode::CREATED, Json(model)))
         .map_err(|err| fail(StatusCode::INTERNAL_SERVER_ERROR, "persistence_failed", err))
@@ -518,6 +566,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/imu/observations", axum::routing::post(imu_ingest).layer(DefaultBodyLimit::max(4096)))
         .route("/api/v1/robots/{id}/model", get(robot_model))
         .route("/api/v1/robots/{id}/hal-declarations", get(robot_hal_declarations))
+        .route("/api/v1/robots/{id}/visual-assets", get(robot_visual_assets))
+        .route("/api/v1/robots/{id}/visual-assets/{asset_id}", get(robot_visual_blob))
         .route("/api/v1/robots/{id}/calibration/inspect", axum::routing::post(calibration_inspect))
         .route("/api/v1/robots/{id}/calibration/last", get(calibration_last))
         .route("/api/v1/robots/{id}/calibration/versioned/{version}/inspect", axum::routing::post(calibration_inspect_versioned).layer(DefaultBodyLimit::max(4096)))

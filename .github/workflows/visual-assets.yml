@@ -1,0 +1,28 @@
+name: CONSOLE-VIS-01 verified visual assets
+on:
+  pull_request:
+    paths: ['services/api/**', 'apps/web/**', 'scripts/*visual_assets*', 'scripts/*visual-assets*', 'release/consumer-contracts.v0.1.json', '.github/workflows/visual-assets.yml']
+  push:
+    branches: [main]
+    paths: ['services/api/**', 'apps/web/**', 'scripts/*visual_assets*', 'scripts/*visual-assets*', 'release/consumer-contracts.v0.1.json', '.github/workflows/visual-assets.yml']
+permissions:
+  contents: read
+jobs:
+  visual-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: 41b0281752682421369d23dd61798d53c0b19434
+          path: .upstream/visual_assets
+          persist-credentials: false
+      - name: Verify the exact candidate asset contract
+        run: python scripts/check_consumer_contracts.py --owner visual_assets .upstream/visual_assets
+      - name: Rust bounded archive and asset verification
+        run: cargo test --manifest-path services/api/Cargo.toml visual_assets::tests -- --nocapture

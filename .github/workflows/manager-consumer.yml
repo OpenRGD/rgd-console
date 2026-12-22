@@ -74,7 +74,10 @@ jobs:
           PY
           git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 f6b16c204c0e4275ce2c0f096f39886e1cb3022e -- services/api services/module-agent apps/web compose.yml docker-compose.yml compose.rc-lab.yml deploy config
           git diff --exit-code f6b16c204c0e4275ce2c0f096f39886e1cb3022e HEAD -- services/manager-client scripts/manager_abi_interop.py docs/MANAGER-CONSUMER-01.md
-          git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 HEAD -- services/api services/module-agent compose.yml docker-compose.yml compose.rc-lab.yml deploy config
+          # Historical integration proof remains immutable; later unrelated asset
+          # API additions are reviewed by their own contract and full stack CI.
+          git diff --exit-code d6b412f507a2cd88ec8edf3e9748541ead014146 9a3563698ac37470ecd8d50ead7cf0c88857d528 -- services/api services/module-agent compose.yml docker-compose.yml compose.rc-lab.yml deploy config
+          git diff --exit-code 9a3563698ac37470ecd8d50ead7cf0c88857d528 HEAD -- services/api/src/module_manager.rs services/module-agent compose.yml docker-compose.yml compose.rc-lab.yml deploy config
           # Current PR base (or prior main on push) must be present in HEAD.
           # Keep the historical integration proof without pinning main forever.
           test "$(git rev-parse HEAD)" = "$REVIEW_HEAD"

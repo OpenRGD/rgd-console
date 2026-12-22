@@ -59,7 +59,7 @@ def sha(value):
 def validate_lock(lock):
     require(lock["format_version"] == 1 and lock["status"] == "source_candidate_not_a_release", "unsupported consumer lock")
     required = {"core_model", "core_manager_abi", "manager_service", "registry_legacy", "registry_preview",
-                "cal_schema", "cal_legacy", "cal_candidate", "cal_replay", "visual_director", "visual_status", "periph", "ri", "evol_comparison"}
+                "cal_schema", "cal_legacy", "cal_candidate", "cal_replay", "visual_director", "visual_status", "periph", "ri", "evol_comparison", "visual_assets"}
     require(set(lock["owners"]) == required, "missing or unknown dependency")
     require(all(lock["boundaries"].get(k) is False for k in
                 ("production_release", "hardware_acceptance", "actuation_enabled", "automatic_fallback",

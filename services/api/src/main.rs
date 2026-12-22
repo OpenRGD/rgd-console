@@ -3,6 +3,7 @@
 mod adapters;
 mod model;
 mod model_import;
+mod visual_assets;
 mod module_manager;
 mod boot_manager;
 mod host_inventory;

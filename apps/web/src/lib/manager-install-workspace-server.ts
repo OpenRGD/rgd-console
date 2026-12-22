@@ -28,7 +28,7 @@ function allowed(req:Request,c:Config,write:boolean){
    h.has('x-forwarded-proto')&&h.get('x-forwarded-proto')!=='http')return false;
  const matches=(h.get('cookie')??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('rgd_install_lab='));
  const value=matches.length===1?matches[0].slice('rgd_install_lab='.length):'';
- return exact(value)&&timingSafeEqual(Buffer.from(value),Buffer.from(c.token));
+ return exact(value)&&timingSafeEqual(new TextEncoder().encode(value),new TextEncoder().encode(c.token));
 }
 let busy=false;
 export async function installationWorkspace(req:Request,write=false):Promise<Response>{

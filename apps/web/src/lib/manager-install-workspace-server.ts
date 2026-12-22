@@ -1,7 +1,7 @@
 import {execFile} from 'node:child_process';
 import {timingSafeEqual} from 'node:crypto';
 import {isAbsolute,basename} from 'node:path';
-import {parseVisualJson} from './visual-json';
+import {parseVisualJson} from './visual-json.ts';
 
 const contract='console.install-workspace.v0.1-candidate';
 const failure=(error:string,status:number)=>respond({contract,grants_authority:false,mode:'unavailable',error},status);

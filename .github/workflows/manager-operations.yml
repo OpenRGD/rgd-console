@@ -1,4 +1,4 @@
-name: CONSOLE-028A.3B.1 authorized Manager consumer
+name: CONSOLE-028A.3B authorized Manager consumer and native workspace
 on:
   pull_request:
     paths:
@@ -8,6 +8,10 @@ on:
       - 'apps/web/src/lib/module-installation-draft.ts'
       - 'apps/web/src/lib/manager-bridge-contract.ts'
       - 'apps/web/src/lib/visual-json.ts'
+      - 'apps/web/src/lib/manager-install-workspace-server.ts'
+      - 'apps/web/src/components/authorized-install-workspace.tsx'
+      - 'apps/web/app/manager-install-api/**'
+      - 'apps/web/app/modules/page.tsx'
       - '.github/workflows/manager-operations.yml'
   push:
     branches: [main]
@@ -18,13 +22,21 @@ on:
       - 'apps/web/src/lib/module-installation-draft.ts'
       - 'apps/web/src/lib/manager-bridge-contract.ts'
       - 'apps/web/src/lib/visual-json.ts'
+      - 'apps/web/src/lib/manager-install-workspace-server.ts'
+      - 'apps/web/src/components/authorized-install-workspace.tsx'
+      - 'apps/web/app/manager-install-api/**'
+      - 'apps/web/app/modules/page.tsx'
       - '.github/workflows/manager-operations.yml'
 permissions:
   contents: read
 jobs:
   owner-source-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [consumer, workspace]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -70,6 +82,21 @@ jobs:
           git diff --exit-code 9a3563698ac37470ecd8d50ead7cf0c88857d528 HEAD -- apps/web/src/lib/manager-bridge-server.ts apps/web/src/lib/manager-bridge-contract.ts apps/web/app/manager-api services/manager-client services/module-agent services/api/src/module_manager.rs compose.rc-lab.yml docker-compose.yml deploy
           node --experimental-strip-types --test scripts/manager-operations-client.test.mjs
       - name: Actual separately enrolled Console consumer and owner source-only install
+        if: matrix.profile == 'consumer'
         run: |
           bash -n scripts/check_manager_operations_native.sh
           bash scripts/check_manager_operations_native.sh .upstream
+      - name: Build native standalone web and actual Chromium
+        if: matrix.profile == 'workspace'
+        run: |
+          npm --prefix apps/web install --no-audit --no-fund
+          npm --prefix apps/web run typecheck
+          npm --prefix apps/web run build
+          npm install --prefix "$RUNNER_TEMP/install-workspace-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/install-workspace-browsers" "$RUNNER_TEMP/install-workspace-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual browser workspace and independent operator in fresh source-only prefix
+        if: matrix.profile == 'workspace'
+        run: |
+          bash -n scripts/check_manager_operations_native.sh
+          node --check scripts/check_manager_operations_workspace.mjs
+          bash scripts/check_manager_operations_native.sh .upstream workspace "$RUNNER_TEMP/install-workspace-playwright" "$RUNNER_TEMP/install-workspace-browsers"

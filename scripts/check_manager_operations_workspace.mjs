@@ -1,0 +1,89 @@
+/** Real native Chromium, actual Next server and independent owner/operator.
+ * No request interception, fake review, operator credential or install mock.
+ */
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {chromium} from 'playwright';
+assert.equal(process.env.CI,'true');assert.equal(process.getuid(),24004);
+const [base,control]=process.argv.slice(2);
+const token=readFileSync(control+'/token','utf8').trim();
+assert.match(token,/^[a-f0-9]{64}$/);
+const mark=name=>writeFileSync(control+'/'+name,'ok\n');
+async function wait(name){
+ const end=Date.now()+100_000;
+ while(!existsSync(control+'/'+name)){if(Date.now()>end)throw Error('Phase timeout '+name);await delay(100);}
+}
+const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
+try{
+ const ctx=await browser.newContext({viewport:{width:1360,height:960}});
+ // The lab owner provides this fixture session out of band. Not real IAM.
+ const unauth=await ctx.request.get(base+'/manager-install-api');assert.equal(unauth.status(),403);
+ await ctx.addCookies([{name:'rgd_install_lab',value:token,url:base,httpOnly:true,sameSite:'Strict'}]);
+ const page=await ctx.newPage(),mutations=[],legacy=[];
+ page.on('request',req=>{
+  const p=new URL(req.url()).pathname;
+  if(req.method()==='POST')mutations.push(p);
+  if(p==='/api/v1/modules/install'||p==='/manager-api')legacy.push(p);
+ });
+ await page.goto(base+'/modules');
+ const view=page.getByTestId('authorized-install-workspace');
+ const prepare=view.getByRole('button',{name:'Prepara piano',exact:true});
+ const refresh=view.getByRole('button',{name:'Aggiorna stato',exact:true});
+ const submit=view.getByRole('button',{name:'Invia job',exact:true});
+ const run=view.getByRole('button',{name:'Esegui installazione',exact:true});
+ const ready=async btn=>{await btn.waitFor();await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===label&&!b.disabled),await btn.textContent());};
+ async function state(){
+  const v=await page.evaluate(async()=>{const r=await fetch('/manager-install-api',{cache:'no-store'});return r.json();});
+  assert.equal(v.mode,'isolated-lab');assert.equal(v.grants_authority,false);return v;
+ }
+ async function post(action,extras={}){
+  return page.evaluate(async({action,extras})=>{const r=await fetch('/manager-install-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extras})});return {status:r.status(),body:await r.json()};},{action,extras});
+ }
+ await ready(prepare);assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
+ assert.equal((await post('approve')).status,400);
+ assert.equal((await post('prepare',{job_id:'a'.repeat(32)})).status,400);
+ const foreign=await ctx.request.post(base+'/manager-install-api',{headers:{Origin:'https://example.invalid','Sec-Fetch-Site':'cross-site','Content-Type':'application/json'},data:'{"action":"prepare"}'});
+ assert.equal(foreign.status(),403);
+ assert.equal((await ctx.request.head(base+'/manager-install-api')).status(),405);
+ await prepare.click();
+ await view.getByText('In attesa di approvazione',{exact:true}).waitFor();
+ let v=await state();
+ assert.equal(v.decision.state,'PENDING');assert.equal(v.job,null);assert.equal(v.can_submit,false);
+ assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
+ const refused=await post('submit');assert.equal(refused.body.error,'APPROVAL_REQUIRED');assert.equal(refused.body.submit_attempted,false);
+ assert.equal((await post('run')).body.run_attempted,false);
+ const original=v.job_id,review=v.decision;
+ writeFileSync(control+'/review.json',JSON.stringify({decision:review,intent:{job_id:original}}));
+ await page.reload();await view.getByText('In attesa di approvazione',{exact:true}).waitFor();
+ assert.equal((await state()).job_id,original);assert.equal(await prepare.isDisabled(),true);
+ mark('pending');await wait('approved');
+ await refresh.click();await view.getByText('Approvato dall’operatore',{exact:true}).waitFor();await ready(submit);
+ assert.equal(await run.isDisabled(),true);
+ assert.deepEqual((await state()).decision.review,review.review);
+ await submit.click();await view.getByText('In coda',{exact:true}).waitFor();
+ v=await state();assert.equal(v.job.state,'QUEUED');assert.equal(v.job.job_id,original);assert.equal(v.submit_attempted,true);
+ assert.equal(await submit.isDisabled(),true);
+ const duplicate=await post('submit');assert.equal(duplicate.body.error,'APPROVAL_REQUIRED');assert.equal(duplicate.body.job.job_id,original);
+ await page.reload();await view.getByText('In coda',{exact:true}).waitFor();await ready(run);
+ mark('queued');await wait('execute');
+ await run.click();
+ const end=Date.now()+120000;
+ for(;;){
+  if(await view.getByText('Ricevuta verificata',{exact:true}).isVisible())break;
+  if(Date.now()>end)throw Error('Receipt not observed');
+  await delay(500);
+  if(await refresh.isEnabled())await refresh.click();
+ }
+ v=await state();assert.equal(v.job.state,'SUCCEEDED');assert.equal(v.receipt.receipt_sha256,v.job.receipt_sha256);assert.equal(v.job.job_id,original);
+ assert.equal(v.receipt.receipt.binary_sha256,null);assert.equal(v.receipt.receipt.actuation_enabled,false);
+ assert.equal(await run.isDisabled(),true);assert.equal(await submit.isDisabled(),true);
+ await page.reload();await view.getByText('Ricevuta verificata',{exact:true}).waitFor();
+ assert.equal((await state()).job_id,original);assert.equal(await run.isDisabled(),true);
+ assert.deepEqual(legacy,[]);
+ assert.ok(mutations.every(p=>p==='/manager-install-api'));
+ writeFileSync(control+'/result.json',JSON.stringify(v));
+ console.log('PASS native Chromium: exact review, external approval, explicit queued/run, reload fencing, verified source-only receipt and no fallback');
+}catch(e){
+ writeFileSync(control+'/failure',String(e?.stack??e).slice(0,6000));throw e;
+}finally{await browser.close();}

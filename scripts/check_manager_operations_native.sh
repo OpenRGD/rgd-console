@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Disposable GitHub-hosted CI only. Independent local Linux process identities;
-# no production host, no browser/Next mutation path, no existing prefix.
+# no production host or existing prefix. Optional browser workspace uses a
+# separate disposable process and independently enrolled operator.
 set -euo pipefail
 umask 077
 [[ "${CI:-}" == true && "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
@@ -28,9 +29,19 @@ node="$(command -v node)"
 stage="$(mktemp -d)"
 chmod 0755 "$stage"
 owner_pid=''
+web_pid=''
+browser_pid=''
+browser_mode=false
+if [[ "${2:-}" == workspace ]]; then browser_mode=true; fi
 cleanup(){
  local rc=$?
  set +e
+ if [[ -n "$browser_pid" ]]; then kill "$browser_pid" 2>/dev/null || true; wait "$browser_pid" || true; fi
+ if [[ -n "$web_pid" ]]; then
+   if sudo test -s "$stage/web-private/pid"; then sudo kill -TERM "$(sudo cat "$stage/web-private/pid")" 2>/dev/null || true; fi
+   wait "$web_pid" || true
+ fi
+ if (( rc != 0 )); then test ! -f "$stage/web.log" || tail -n 40 "$stage/web.log" >&2; test ! -f "$stage/browser.log" || tail -n 40 "$stage/browser.log" >&2; fi
  if [[ -n "$owner_pid" ]]; then
    if sudo test -s "$stage/lab/owner.pid"; then sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")" 2>/dev/null || true; fi
    wait "$owner_pid" || true
@@ -40,7 +51,9 @@ cleanup(){
  exit "$rc"
 }
 trap cleanup EXIT
-for spec in '24001 rgd-manager-ci' '24002 rgd-console-ci' '24003 rgd-operator-ci'; do
+roles=('24001 rgd-manager-ci' '24002 rgd-console-ci' '24003 rgd-operator-ci')
+if $browser_mode; then roles+=('24004 rgd-browser-ci'); fi
+for spec in "${roles[@]}"; do
  read -r uid account <<< "$spec"
  # Never take over an existing user.
  if getent passwd "$uid" >/dev/null || getent passwd "$account" >/dev/null || getent group "$uid" >/dev/null || getent group "$account" >/dev/null; then
@@ -119,6 +132,71 @@ sudo chown 24002:24002 "$stage/console-config.json"
 run_consumer(){
  role rgd-console-ci "$node" --experimental-strip-types "$stage/code/console/scripts/check_manager_operations_native.mjs" "$1" "$stage/console-config.json" "$stage/intent.json"
 }
+if $browser_mode; then
+    # Copy built native Next application and exact existing consumer. No
+    # operator key or Manager prefix is mounted/readable by this role.
+    cp "$root/services/manager-operations-client/"{workspace.mjs,workspace-cli.mjs} "$stage/code/console/services/manager-operations-client/"
+    cp "$root/scripts/check_manager_operations_workspace.mjs" "$stage/code/console/scripts/"
+    cp -a "$root/apps/web/.next/standalone" "$stage/web"
+    mkdir -p "$stage/web/.next"
+    cp -a "$root/apps/web/.next/static" "$stage/web/.next/static"
+    cp -a "$3/node_modules" "$stage/code/console/"
+    cp -a "$4" "$stage/playwright-browsers"
+    chmod -R a+rX "$stage/web" "$stage/code" "$stage/playwright-browsers"
+    sudo install -d -m 0700 -o 24002 -g 24002 "$stage/web-private" "$stage/intent-state"
+    sudo install -d -m 0700 -o 24004 -g 24004 "$stage/browser-private"
+    "$python" -c 'import secrets;print(secrets.token_hex(32))' > "$stage/session-token"
+    sudo install -m 0600 -o 24002 -g 24002 "$stage/session-token" "$stage/web-private/token"
+    sudo install -m 0600 -o 24004 -g 24004 "$stage/session-token" "$stage/browser-private/token"
+    rm "$stage/session-token"
+    role rgd-browser-ci test ! -x "$stage/lab/state"
+    role rgd-browser-ci test ! -r "$stage/lab/manager/key.pem"
+    role rgd-browser-ci test ! -r "$stage/lab/console/key.pem"
+    role rgd-browser-ci test ! -r "$stage/lab/operator/key.pem"
+    role rgd-browser-ci test ! -x "$stage/intent-state"
+    web_port="$("$python" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
+    sudo -u rgd-console-ci env -i HOME=/tmp LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin \
+        CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
+        HOSTNAME=127.0.0.1 PORT="$web_port" CONSOLE_MANAGER_ORIGIN="http://127.0.0.1:$web_port" \
+        CONSOLE_MANAGER_BRIDGE=operation-lab-v1 CONSOLE_INSTALL_WORKSPACE=ci-isolated-v1 \
+        CONSOLE_INSTALL_CLI="$stage/code/console/services/manager-operations-client/workspace-cli.mjs" \
+        CONSOLE_INSTALL_CONFIG="$stage/console-config.json" CONSOLE_INSTALL_STATE="$stage/intent-state" \
+        bash -ec 'export CONSOLE_INSTALL_LAB_TOKEN="$(cat "$1/token")"; echo $$ > "$1/pid"; cd "$2"; exec "$3" server.js' sh "$stage/web-private" "$stage/web" "$node" > "$stage/web.log" 2>&1 &
+    web_pid=$!
+    for n in $(seq 1 150); do
+      if curl -fsS --max-time 2 "http://127.0.0.1:$web_port/modules" >/dev/null 2>&1; then break; fi
+      kill -0 "$web_pid";sleep .2
+    done
+    curl -fsS --max-time 5 "http://127.0.0.1:$web_port/modules" >/dev/null
+    sudo -u rgd-browser-ci env -i HOME="$stage/browser-private" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin CI=true \
+        PLAYWRIGHT_BROWSERS_PATH="$stage/playwright-browsers" \
+        "$node" "$stage/code/console/scripts/check_manager_operations_workspace.mjs" "http://127.0.0.1:$web_port" "$stage/browser-private" > "$stage/browser.log" 2>&1 &
+    browser_pid=$!
+    wait_browser(){
+      for n in $(seq 1 600); do
+        if sudo test -f "$stage/browser-private/failure"; then sudo cat "$stage/browser-private/failure" >&2; exit 1; fi
+        if sudo test -f "$stage/browser-private/$1"; then return; fi
+        kill -0 "$browser_pid";sleep .2
+      done
+      echo "Browser phase did not complete: $1" >&2;exit 1
+    }
+    wait_browser pending
+    cp "$root/scripts/check_manager_operations_operator.py" "$stage/code/check_manager_operations_operator.py"
+    chmod 0644 "$stage/code/check_manager_operations_operator.py"
+    sudo cat "$stage/browser-private/review.json" > "$stage/operator-review.json"
+    role rgd-operator-ci "$python" -B -s -P "$stage/code/check_manager_operations_operator.py" "$stage/lab" "$port" "$instance" < "$stage/operator-review.json"
+    sudo -u rgd-browser-ci touch "$stage/browser-private/approved"
+    wait_browser queued
+    role rgd-manager-ci test ! -e "$stage/lab/state/modules"
+    sudo -u rgd-browser-ci touch "$stage/browser-private/execute"
+    wait "$browser_pid"
+    browser_pid=''
+    cat "$stage/browser.log"
+    sudo kill -TERM "$(sudo cat "$stage/web-private/pid")"
+    wait "$web_pid" || test "$?" = 143
+    web_pid=''
+    sudo cat "$stage/browser-private/result.json" > "$stage/result.json"
+else
 run_consumer prepare > "$stage/intent.json"
 # The file is review data only (no credential, path, approval token). Operator
 # receives exact intent through stdin; independently reads actual owner review.
@@ -129,6 +207,7 @@ sudo chown 24002:24002 "$stage/intent.json"
 run_consumer submit > "$stage/queued.json"
 role rgd-manager-ci test ! -e "$stage/lab/state/modules"
 run_consumer run > "$stage/result.json"
+fi
 # Stop the owner before reviewing custody and persisted journal evidence.
 sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")"
 wait "$owner_pid" || test "$?" = 130
@@ -154,4 +233,8 @@ with j._coordinator(),writer_lock(root):
 print("PASS one real durable source-only install, verified owner receipt and locks, no runtime launch")
 PY
 cat "$stage/result.json"
-echo 'CONSOLE_028A3B1_AUTHORIZED_CONSUMER_PASS'
+if $browser_mode; then
+ echo 'CONSOLE_028A3B2_NATIVE_WORKSPACE_PASS'
+else
+ echo 'CONSOLE_028A3B1_AUTHORIZED_CONSUMER_PASS'
+fi

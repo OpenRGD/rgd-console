@@ -32,7 +32,7 @@ cleanup(){
  local rc=$?
  set +e
  if [[ -n "$owner_pid" ]]; then
-   if [[ -s "$stage/owner.pid" ]]; then sudo kill -INT "$(cat "$stage/owner.pid")" 2>/dev/null || true; fi
+   if sudo test -s "$stage/lab/owner.pid"; then sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")" 2>/dev/null || true; fi
    wait "$owner_pid" || true
  fi
  if (( rc != 0 )); then test ! -f "$stage/owner.log" || tail -n 40 "$stage/owner.log" >&2; fi
@@ -43,9 +43,11 @@ trap cleanup EXIT
 for spec in '24001 rgd-manager-ci' '24002 rgd-console-ci' '24003 rgd-operator-ci'; do
  read -r uid account <<< "$spec"
  # Never take over an existing user.
- ! getent passwd "$uid" >/dev/null
- ! getent passwd "$account" >/dev/null
- sudo useradd -M -u "$uid" -s /usr/sbin/nologin "$account"
+ if getent passwd "$uid" >/dev/null || getent passwd "$account" >/dev/null || getent group "$uid" >/dev/null || getent group "$account" >/dev/null; then
+   echo 'Unexpected existing lab identity' >&2; exit 1
+ fi
+ sudo groupadd -g "$uid" "$account"
+ sudo useradd -M -u "$uid" -g "$account" -s /usr/sbin/nologin "$account"
 done
 mkdir -p "$stage/code/"{owner,core,legacy,console/apps/web/src/lib,console/services/manager-operations-client,console/scripts}
 cp -R "$owner/src" "$owner/tests" "$stage/code/owner/"
@@ -94,7 +96,7 @@ role rgd-operator-ci test ! -x "$stage/lab/state"
 # Out-of-band owner instance comes from startup stdout, not discovery/trust
 # on first use. Unique private loopback port on the disposable runner.
 port="$("$python" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
-role rgd-manager-ci "$python" -B -m rgd_module_manager.operation_transport --identity "$stage/lab/manager" --port "$port" serve --prefix "$stage/lab/state" > "$stage/owner.ready" 2> "$stage/owner.log" &
+role rgd-manager-ci "$python" -B -c 'import os,sys,signal;from pathlib import Path;from rgd_module_manager.operation_transport import main;signal.signal(signal.SIGINT,signal.default_int_handler);Path(sys.argv[1]).write_text(str(os.getpid()));raise SystemExit(main(sys.argv[2:]))' "$stage/lab/owner.pid" --identity "$stage/lab/manager" --port "$port" serve --prefix "$stage/lab/state" > "$stage/owner.ready" 2> "$stage/owner.log" &
 owner_pid=$!
 # sudo starts the unprivileged process; terminate by its exact PID only.
 for n in $(seq 1 120); do
@@ -104,9 +106,8 @@ for n in $(seq 1 120); do
 done
 instance="$(head -n1 "$stage/owner.ready")"
 [[ "$instance" =~ ^[a-f0-9]{32}$ ]]
-# Capture exact owner service PID by UID and argv on this exclusive runner.
-sudo pgrep -u 24001 -f "rgd_module_manager.operation_transport.*--port $port serve" > "$stage/owner.pid"
-test "$(wc -l < "$stage/owner.pid")" = 1
+# Exact PID written by this unprivileged process, not a process-name search.
+test "$(ps -o uid= -p "$(sudo cat "$stage/lab/owner.pid")" | tr -d ' ')" = 24001
 "$python" - "$stage" "$python" "$port" "$instance" "$paths" <<'PY'
 import json,sys
 from pathlib import Path
@@ -129,7 +130,7 @@ run_consumer submit > "$stage/queued.json"
 role rgd-manager-ci test ! -e "$stage/lab/state/modules"
 run_consumer run > "$stage/result.json"
 # Stop the owner before reviewing custody and persisted journal evidence.
-sudo kill -INT "$(cat "$stage/owner.pid")"
+sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")"
 wait "$owner_pid" || test "$?" = 130
 owner_pid=''
 role rgd-manager-ci "$python" - "$stage/lab/state" < /dev/null <<'PY'

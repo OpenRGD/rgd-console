@@ -1,0 +1,105 @@
+name: CONSOLE-VIS-01B real BHL CAD reference
+on:
+  pull_request:
+    paths: &inputs
+      - 'apps/web/**'
+      - 'services/api/**'
+      - 'release/bhl-v1-visual-source.json'
+      - 'scripts/*bhl*'
+      - 'release/consumer-contracts.v0.1.json'
+      - 'compose.rc-lab.yml'
+      - 'deploy/**'
+      - '.github/workflows/bhl-reference.yml'
+  push:
+    branches: [main]
+    paths: *inputs
+permissions:
+  contents: read
+jobs:
+  source-cad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CONSOLE_RC_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: afe1a831b950a4e6560f0285a0103fc4eaa343b7
+          path: .upstream/core-model
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: 41b0281752682421369d23dd61798d53c0b19434
+          path: .upstream/visual-assets
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: HybridRobotics/berkeley-humanoid-lite-assets
+          ref: fc90fedd008b1e56a22e3c5221548d6b24f49707
+          path: .upstream/bhl
+          persist-credentials: false
+          sparse-checkout: |
+            LICENCE
+            data/robots/berkeley_humanoid/berkeley_humanoid_lite/urdf
+            data/robots/berkeley_humanoid/berkeley_humanoid_lite/meshes
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify source revisions and build twice with pinned offline tools
+        run: |
+          test "$(git -C .upstream/bhl rev-parse HEAD)" = fc90fedd008b1e56a22e3c5221548d6b24f49707
+          python scripts/check_consumer_contracts.py --owner core_model .upstream/core-model --owner visual_assets .upstream/visual-assets
+          python -m pip install --only-binary=:all: numpy==2.2.6 fast-simplification==0.1.13
+          python -m pip install .upstream/core-model
+          python scripts/build_bhl_reference.py --source .upstream/bhl --out "$RUNNER_TEMP/bhl-a"
+          python scripts/build_bhl_reference.py --source .upstream/bhl --out "$RUNNER_TEMP/bhl-b"
+          cmp "$RUNNER_TEMP/bhl-a/bhl-v1-reference.rgd" "$RUNNER_TEMP/bhl-b/bhl-v1-reference.rgd"
+          cmp "$RUNNER_TEMP/bhl-a/report.json" "$RUNNER_TEMP/bhl-b/report.json"
+          python .upstream/visual-assets/tools/check_visual_asset_bundle.py "$RUNNER_TEMP/bhl-a/bhl-v1-reference.rgd"
+          python -m pip freeze > "$RUNNER_TEMP/bhl-a/toolchain.txt"
+          python -c 'from zipfile import ZipFile;from pathlib import Path;import os;p=Path(os.environ["RUNNER_TEMP"])/"bhl-a";z=ZipFile(p/"bhl-v1-reference.rgd");(p/"manifest.json").write_bytes(z.read("assets/visual/manifest.json"));(p/"LICENCE").write_bytes(z.read("source/LICENCE"))'
+          mv .upstream "$RUNNER_TEMP/bhl-inputs"
+      - name: Verify actual imported frames and GLB binary geometry
+        run: |
+          export CONSOLE_BODY_FIXTURE_ZIP="$RUNNER_TEMP/bhl-a/bhl-v1-reference.rgd"
+          export CONSOLE_BODY_FIXTURE_JSON="$RUNNER_TEMP/bhl-a/imported.json"
+          cargo test --manifest-path services/api/Cargo.toml model_import::tests::export_nominal_body_fixture -- --ignored --exact --nocapture
+          npm --prefix apps/web install --no-audit --no-fund
+          node --experimental-strip-types scripts/check_bhl_geometry.mjs "$RUNNER_TEMP/bhl-a"
+      - name: Start isolated non-actuating Console and validate source model
+        run: |
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab up --build -d
+          python scripts/rc_lab_smoke.py --seed-synthetic
+          npm install --prefix "$RUNNER_TEMP/bhl-playwright" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/bhl-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          BHL_REFERENCE_DIR="$RUNNER_TEMP/bhl-a" VISUAL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/bhl-playwright/node_modules/playwright" node scripts/check_bhl_browser.mjs
+      - name: Export licensed generated package, provenance and actual canvas screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bhl-v1-reference-cad
+          path: |
+            ${{ runner.temp }}/bhl-a/bhl-v1-reference.rgd
+            ${{ runner.temp }}/bhl-a/report.json
+            ${{ runner.temp }}/bhl-a/manifest.json
+            ${{ runner.temp }}/bhl-a/LICENCE
+            ${{ runner.temp }}/bhl-a/toolchain.txt
+            ${{ runner.temp }}/bhl-a/browser-receipt.json
+            ${{ runner.temp }}/bhl-a/screenshots/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop disposable lab
+        if: always()
+        run: |
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab logs --tail=80 || true
+          docker compose --env-file /dev/null -f compose.rc-lab.yml -p openrgd-console-rc-lab down || true

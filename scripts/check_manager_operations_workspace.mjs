@@ -32,7 +32,7 @@ try{
  const refresh=view.getByRole('button',{name:'Aggiorna stato',exact:true});
  const submit=view.getByRole('button',{name:'Invia job',exact:true});
  const run=view.getByRole('button',{name:'Esegui installazione',exact:true});
- const ready=async btn=>{await btn.waitFor();await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===label&&!b.disabled),await btn.textContent());};
+ const ready=async btn=>{await btn.waitFor();await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===label&&!b.disabled),(await btn.textContent()).trim());};
  async function state(){
   // A prior explicit refresh can still be in flight while an already rendered
   // receipt is visible. Serialize the test's additional GET with UI reads.

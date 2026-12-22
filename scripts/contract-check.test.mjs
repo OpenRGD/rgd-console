@@ -54,7 +54,9 @@ test('JSON schemas parse and required fields map to Rust structs', () => {
 test('routing exposes limited profile and registry writes without motor endpoints', () => {
   const source = file('services/api/src/routes.rs');
   const registered = [...source.matchAll(/\.route\("([^"]+)",\s*get\(/g)].map(x => x[1]);
-  assert.equal(registered.length, 27); // exact versioned CAL last endpoint added
+  assert.equal(registered.length, 29); // only two new read-only visual-assets routes
+  assert.match(source, /\.route\("\/api\/v1\/robots\/\{id\}\/visual-assets",\s*get\(robot_visual_assets\)\)/);
+  assert.match(source, /\.route\("\/api\/v1\/robots\/\{id\}\/visual-assets\/\{asset_id\}",\s*get\(robot_visual_blob\)\)/);
   assert.ok(registered.includes('/api/v1/robots/{id}/calibration/versioned/{version}/last'));
   assert.match(source,/\.route\("\/api\/v1\/robots\/\{id\}\/calibration\/versioned\/\{version\}\/inspect", axum::routing::post\(calibration_inspect_versioned\)/);
   assert.ok(registered.includes('/api/v1/stream'));

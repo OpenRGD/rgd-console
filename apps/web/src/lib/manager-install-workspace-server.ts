@@ -40,10 +40,10 @@ function operatorEvidence(c:Config,state:object){
   fd=openSync(join(c.state,'operator-evidence-fixture.json'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   const s=fstatSync(fd);
   if(!s.isFile()||s.uid!==process.getuid?.()||s.nlink!==1||(s.mode&0o777)!==0o600||s.size<1||s.size>4096)throw Error();
-  const buf=Buffer.alloc(4097);let total=0;
+  const buf=new Uint8Array(4097);let total=0;
   while(total<buf.length){const n=readSync(fd,buf,total,buf.length-total,null);if(!n)break;total+=n;}
   if(total!==s.size||total>4096)throw Error();
-  fixture=parseVisualJson(buf.subarray(0,total).toString('utf8'),4096);
+  fixture=parseVisualJson(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,total)),4096);
  }catch{fixture=null;}
  finally{if(fd!==undefined)closeSync(fd);}
  return projectOperatorEvidence(fixture,state,Math.floor(Date.now()/1000));

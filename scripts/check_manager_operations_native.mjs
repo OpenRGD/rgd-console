@@ -44,5 +44,31 @@ if(phase==='prepare'){
   assert.equal(receipt.receipt.runtime_evaluated,false);assert.equal(receipt.receipt.actuation_enabled,false);
   await assert.rejects(c.run(intent),e=>['APPROVAL_REQUIRED','NOT_FOUND','NOT_QUEUED'].includes(e.code));
   console.log(JSON.stringify({job,receipt}));
+ }else if(phase==='historical'){
+  const entry={decision,intent};
+  // Real owner after publication: the strict path must still reject the
+  // changed discovery commitment, while the retained read succeeds.
+  await assert.rejects(c.describe(),e=>e.code==='SCOPE_CHANGED');
+  await assert.rejects(c.review(intent),e=>e.code==='NOT_FOUND');
+  const job=await c.historicalJob(entry);
+  assert.equal(job.state,'RUNNING');assert.equal(job.receipt_sha256,null);
+  await assert.rejects(c.historicalReceipt(entry),e=>e.code==='NO_RECEIPT');
+  for(const field of ['plan_sha256','review_sha256']){
+   await assert.rejects(c.historicalJob({...entry,intent:{...intent,[field]:'sha256:'+'0'.repeat(64)}}),e=>e.code==='PLAN_CHANGED');
+  }
+  for(const field of ['prefix','scope','grant','source']){
+   const other=createOperationConsumer({...config,expected:{...config.expected,[field]:'sha256:'+'0'.repeat(64)}});
+   await assert.rejects(other.historicalJob(entry),e=>['SCOPE_CHANGED','PLAN_CHANGED'].includes(e.code));
+  }
+  const stale=createOperationConsumer({...config,expected:{...config.expected,instance:'0'.repeat(32)}});
+  await assert.rejects(stale.historicalJob(entry),e=>e.code==='INSTANCE_CHANGED');
+  const wrongTarget=createOperationConsumer({...config,expected:{...config.expected,target:'other-target'}});
+  await assert.rejects(wrongTarget.historicalJob(entry),e=>e.code==='SCOPE_CHANGED');
+  await assert.rejects(wrongTarget.getJob(intent),e=>e.code==='DENIED');
+  const wrongPeer=createOperationConsumer({...config,identity:config.identity+'/../operator'});
+  await assert.rejects(wrongPeer.historicalJob(entry),e=>['DENIED','UNCONFIRMED'].includes(e.code));
+  await assert.rejects(c.submit(intent),e=>e.code==='NOT_FOUND');
+  await assert.rejects(c.run(intent),e=>e.code==='NOT_FOUND');
+  console.log('PASS real historical read scope, changed catalog, wrong peer/instance/target/digests and no replay');
  }else throw Error('Unsupported test phase');
 }

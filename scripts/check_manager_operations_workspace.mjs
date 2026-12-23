@@ -104,9 +104,12 @@ try{
   assert.equal(v.error,'INSTANCE_CHANGED');assert.equal(v.can_run,false);
   assert.equal(v.job_id,original);assert.equal(v.receipt,null);mark('stale-fenced');
   await wait('rebound');await refresh.click();v=await state();
+  assert.ok(v.job,'historical read failed: '+JSON.stringify({error:v.error,review_unavailable:v.review_unavailable}));
   assert.equal(v.job.state,'RUNNING');assert.equal(v.job.job_id,original);
   assert.equal(v.review_unavailable,true);assert.equal(v.error,null);
   assert.equal(v.receipt,null);assert.equal(v.can_run,false);assert.equal(await run.isDisabled(),true);
+  assert.equal(v.decision,null);assert.equal(v.can_submit,false);
+  for(const action of ['submit','run']){const denied=await post(action);assert.equal(denied.body.error,'APPROVAL_REQUIRED');assert.equal(denied.body.job.job_id,original);}
   mark('observed-uncertain');await wait('reconciled');await refresh.click();
  }
  const end=Date.now()+650000;
@@ -123,6 +126,19 @@ try{
  assert.equal(await run.isDisabled(),true);assert.equal(await submit.isDisabled(),true);
  await page.reload();await view.getByText('Ricevuta verificata',{exact:true}).waitFor();
  assert.equal((await state()).job_id,original);assert.equal(await run.isDisabled(),true);
+ if(recovery){
+  const historical=v;mark('observed-success');await wait('restarted-again');
+  const stale=await state();assert.equal(stale.error,'INSTANCE_CHANGED');assert.equal(stale.job,null);assert.equal(stale.receipt,null);
+  assert.equal(stale.can_submit,false);assert.equal(stale.can_run,false);mark('stale-again');
+  await wait('rebound-again');await page.reload();
+  await view.getByText('Ricevuta verificata',{exact:true}).waitFor();v=await state();
+  assert.equal(v.error,null);assert.equal(v.review_unavailable,true);assert.equal(v.decision,null);
+  assert.deepEqual(v.job,historical.job);assert.deepEqual(v.receipt,historical.receipt);
+  assert.equal(v.can_submit,false);assert.equal(v.can_run,false);
+  assert.equal(v.submit_attempted,true);assert.equal(v.run_attempted,true);
+  for(const action of ['submit','run']){const denied=await post(action);assert.equal(denied.body.error,'APPROVAL_REQUIRED');assert.deepEqual(denied.body.job,v.job);}
+  console.log('PASS second owner restart: same job/event sequence/receipt, stale instance fenced, no replay');
+ }
  assert.deepEqual(legacy,[]);
  assert.ok(mutations.every(p=>p==='/manager-install-api'));
  writeFileSync(control+'/result.json',JSON.stringify(v));

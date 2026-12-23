@@ -71,12 +71,24 @@ function reference(intent){
  return {job_id:intent.job_id,plan_sha256:intent.plan_sha256,review_sha256:intent.review_sha256};
 }
 const sameRef=(a,b)=>a.job_id===b.job_id&&a.plan_sha256===b.plan_sha256&&a.review_sha256===b.review_sha256;
-export function validateCapabilities(v,c){
+function validateCapabilityScope(v,c){
  require(object(v)&&v.role==='console'&&v.profile==='openrgd-install/1'&&v.module_id===CAL&&v.module_version===VERSION&&v.descriptor_sha256===DESCRIPTOR,'SCOPE_CHANGED');
- require(v.prefix_sha256===c.prefix&&v.source_sha256===c.source&&v.scope_sha256===c.scope&&v.grant_sha256===c.grant,'SCOPE_CHANGED');
+ require(v.prefix_sha256===c.prefix&&sha(v.source_sha256)&&v.scope_sha256===c.scope&&v.grant_sha256===c.grant,'SCOPE_CHANGED');
  require(Array.isArray(v.methods)&&JSON.stringify([...v.methods].sort())===JSON.stringify(METHODS)&&Array.isArray(v.modes)&&JSON.stringify([...v.modes].sort())===JSON.stringify([...c.modes].sort()),'SCOPE_CHANGED');
  require(v.auto_retry===false&&v.auto_start===false&&v.grants_authority===false&&v.approval_seconds===300&&timestamp(v.expires_at)&&v.expires_at>now(),'SCOPE_CHANGED');
  return v;
+}
+// New plans and approval/write paths always bind the original catalog.
+export function validateCapabilities(v,c){
+ validateCapabilityScope(v,c);
+ require(v.source_sha256===c.source,'SCOPE_CHANGED');
+ return v;
+}
+// Historical read ONLY. The owner's catalog contains local installation state
+// and may change after publication. This does not change the retained intent,
+// its original review, the pinned grant, or any transport/actor binding.
+export function validateHistoricalCapabilities(v,c){
+ return validateCapabilityScope(v,c);
 }
 export function validateDecision(d,c,jobId,raw,expectedRef){
  const r=d?.review,p=r?.plan,selected=checkDraft(raw);
@@ -87,14 +99,14 @@ export function validateDecision(d,c,jobId,raw,expectedRef){
  if(expectedRef)require(sameRef(refOf(d),expectedRef),'PLAN_CHANGED');
  return d;
 }
-function validateJob(v,intent){
+export function validateJob(v,intent){
  require(object(v)&&v.schema_version==='openrgd.local-install-job.v0.1-candidate'&&v.job_id===intent.job_id&&v.module_id===CAL&&v.module_version===VERSION&&v.mode===checkDraft(intent.request_utf8)&&v.plan_sha256===intent.plan_sha256&&v.auto_retry===false&&v.grants_authority===false,'PLAN_CHANGED');
  require(Number.isInteger(v.event_sequence)&&v.event_sequence>=1&&v.event_sequence<=1280,'UNCONFIRMED');
  const reason={QUEUED:'EXPLICIT_SUBMISSION',RUNNING:'EXPLICIT_RUN',SUCCEEDED:'RECEIPT_VERIFIED',FAILED:'ENGINE_REJECTED_NO_FINAL',INTERRUPTED:'NO_COMMIT_EVIDENCE',RECOVERY_REQUIRED:'AMBIGUOUS_LOCAL_STATE',CANCELLED:'EXPLICIT_CANCEL'};
  require(own(reason,v.state)&&v.reason===reason[v.state]&&(v.state==='SUCCEEDED'?sha(v.receipt_sha256):v.receipt_sha256===null),'UNCONFIRMED');
  return v;
 }
-function validateReceipt(v,intent,job){
+export function validateReceipt(v,intent,job){
  const r=v?.receipt,built=checkDraft(intent.request_utf8)==='build';
  require(object(r)&&v.job_id===intent.job_id&&v.receipt_sha256===job.receipt_sha256&&digest(canonical(r))===v.receipt_sha256,'PLAN_CHANGED');
  require(r.schema_version==='openrgd.legacy-install-receipt.v0.1-candidate'&&r.module_id===CAL&&r.module_version===VERSION&&r.plan_sha256===intent.plan_sha256&&r.mode===job.mode&&r.descriptor_sha256===DESCRIPTOR&&r.source_commit===COMMIT&&sha(r.source_tree_sha256)&&sha(r.installed_metadata_sha256)&&(built?sha(r.binary_sha256):r.binary_sha256===null)&&r.local_installation_state===(built?'ready':'source_only')&&r.local_installation_committed===true&&r.publisher_verified===false&&r.build_provenance_verified===false&&r.publication_committed===false&&r.runtime_evaluated===false&&r.actuation_enabled===false&&r.grants_authority===false,'PLAN_CHANGED');
@@ -137,10 +149,27 @@ export function createOperationConsumer(value){
   return validateDecision(await call('install.review',{job_id:ref.job_id}),context,ref.job_id,intent.request_utf8,ref);
  };
  const job=async(intent)=>{const ref=reference(intent);return validateJob(await call('jobs.get',{job_id:ref.job_id}),intent);};
+ const historicalIntent=async(entry)=>{
+  require(keys(entry,['decision','intent']),'INVALID_REFERENCE');
+  const intent=entry.intent,ref=reference(intent),initial=entry.decision;
+  // Retained prepare response is not a current approval. Validate its exact
+  // original envelope/plan against the current independently provisioned
+  // stable bindings, using its own historical instance only for that review.
+  require(initial?.state==='PENDING'&&id(initial?.review?.service_instance_id),'INVALID_REFERENCE');
+  validateDecision(initial,{...context,instance:initial.review.service_instance_id},ref.job_id,intent.request_utf8,ref);
+  const caps=validateHistoricalCapabilities(await call('operations.describe',{}),context);
+  require(caps.modes.includes(checkDraft(intent.request_utf8)),'SCOPE_CHANGED');
+  return intent;
+ };
+ const receipt=async(intent)=>{
+  const ref=reference(intent),q=await job(intent);require(q.state==='SUCCEEDED','NO_RECEIPT');
+  return validateReceipt(await call('jobs.receipt',{job_id:ref.job_id,plan_sha256:ref.plan_sha256}),intent,q);
+ };
  const approved=async(intent)=>{
   const d=await review(intent);
   require(d.state==='APPROVED','APPROVAL_REQUIRED');
   require(d.review.expires_at>now(),'APPROVAL_EXPIRED');
+  await describe();
   return reference(intent);
  };
  return Object.freeze({
@@ -159,9 +188,8 @@ export function createOperationConsumer(value){
    return validateJob(await call('jobs.run',ref),intent);
   }),
   getJob:intent=>single(()=>job(intent)),
-  receipt:intent=>single(async()=>{
-   const ref=reference(intent),q=await job(intent);require(q.state==='SUCCEEDED','NO_RECEIPT');
-   return validateReceipt(await call('jobs.receipt',{job_id:ref.job_id,plan_sha256:ref.plan_sha256}),intent,q);
-  })
+  receipt:intent=>single(()=>receipt(intent)),
+  historicalJob:entry=>single(async()=>job(await historicalIntent(entry))),
+  historicalReceipt:entry=>single(async()=>receipt(await historicalIntent(entry)))
  });
 }

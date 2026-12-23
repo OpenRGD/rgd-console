@@ -67,17 +67,15 @@ export async function workspace(configFile,stateDir,action){
    // state comes from the actual owner. No success inferred from markers.
    let review=null,job=null,reviewError=null;
    try{review=await c.review(entry.intent);v.decision=review;}catch(e){reviewError=code(e);}
-   // A cancelled or recovered historical job can outlive the in-memory
-   // review. Verify the complete provisioned scope before observing it.
-   // Do not turn a missing review into a new approval or hide other errors.
-   if(reviewError==='NOT_FOUND'){
-    try{await c.describe();}catch(e){v.error=v.error??code(e);return v;}
-   }
-   try{job=await c.getJob(entry.intent);v.job=job;}catch(e){if(code(e)!=='NOT_FOUND'||v.submit_attempted)v.error=v.error??code(e);}
-   if(reviewError==='NOT_FOUND'&&job){v.review_unavailable=true;}
-   else if(reviewError){v.error=v.error??reviewError;}
+   // Only owner NOT_FOUND on the review admits a historical consultation.
+   // All other review errors fence the read; never reinterpret SCOPE_CHANGED.
+   if(reviewError&&reviewError!=='NOT_FOUND'){v.error=v.error??reviewError;return v;}
+   const historical=reviewError==='NOT_FOUND';
+   try{job=historical?await c.historicalJob(entry):await c.getJob(entry.intent);v.job=job;}
+   catch(e){if(historical||code(e)!=='NOT_FOUND'||v.submit_attempted)v.error=v.error??code(e);}
+   if(historical&&job)v.review_unavailable=true;
    if(job?.state==='SUCCEEDED'){
-    try{v.receipt=await c.receipt(entry.intent);}catch(e){v.error=v.error??code(e);}
+    try{v.receipt=historical?await c.historicalReceipt(entry):await c.receipt(entry.intent);}catch(e){v.error=v.error??code(e);}
    }
    if(!v.error&&review?.state==='APPROVED'&&review.review.expires_at>expiry()){
     v.can_submit=!v.submit_attempted&&!job;

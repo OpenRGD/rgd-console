@@ -248,7 +248,8 @@ if $browser_mode; then
       wait_browser stale-fenced
       # Trusted test harness provisions the new instance OUT OF BAND; neither
       # browser nor Console can discover, change, or automatically adopt it.
-      sudo -u rgd-console-ci "$python" - "$stage/console-config.json" "$old_instance" "$instance" <<'PY'
+      rebind(){
+        sudo -u rgd-console-ci "$python" - "$stage/console-config.json" "$old_instance" "$instance" <<'PY'
 import json,sys
 from pathlib import Path
 p=Path(sys.argv[1])
@@ -257,10 +258,26 @@ assert v["expected"]["instance"]==sys.argv[2]
 v["expected"]["instance"]=sys.argv[3]
 p.write_text(json.dumps(v))
 PY
+      }
+      rebind
       sudo -u rgd-browser-ci touch "$stage/browser-private/rebound"
       wait_browser observed-uncertain
+      # Real consumer negative probes are read-only except deliberately denied
+      # attempts. Browser is idle; independent operator remains sole reconciler.
+      role rgd-console-ci "$node" --experimental-strip-types "$stage/code/console/scripts/check_manager_operations_native.mjs" historical "$stage/console-config.json" "$stage/intent-state/intent.json"
       role rgd-operator-ci "$python" -B -s -P "$stage/code/check_manager_operations_operator.py" "$stage/lab" "$port" "$instance" reconcile < "$stage/operator-review.json"
       sudo -u rgd-browser-ci touch "$stage/browser-private/reconciled"
+      wait_browser observed-success
+      sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")"
+      wait "$owner_pid" || test "$?" = 130
+      owner_pid=''
+      old_instance="$instance"
+      start_owner normal
+      test "$instance" != "$old_instance"
+      sudo -u rgd-browser-ci touch "$stage/browser-private/restarted-again"
+      wait_browser stale-again
+      rebind
+      sudo -u rgd-browser-ci touch "$stage/browser-private/rebound-again"
     fi
     wait "$browser_pid"
     browser_pid=''

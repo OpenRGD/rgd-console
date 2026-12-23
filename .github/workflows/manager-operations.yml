@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [consumer, workspace]
+        profile: [consumer, workspace, workspace-build, workspace-revoke, workspace-cancel, workspace-recovery]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -87,16 +87,16 @@ jobs:
           bash -n scripts/check_manager_operations_native.sh
           bash scripts/check_manager_operations_native.sh .upstream
       - name: Build native standalone web and actual Chromium
-        if: matrix.profile == 'workspace'
+        if: matrix.profile != 'consumer'
         run: |
           npm --prefix apps/web install --no-audit --no-fund
           npm --prefix apps/web run typecheck
           npm --prefix apps/web run build
           npm install --prefix "$RUNNER_TEMP/install-workspace-playwright" --no-save --no-audit --no-fund playwright@1.56.1
           PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/install-workspace-browsers" "$RUNNER_TEMP/install-workspace-playwright/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Actual browser workspace and independent operator in fresh source-only prefix
-        if: matrix.profile == 'workspace'
+      - name: Actual browser workspace and independent operator in fresh isolated prefix
+        if: matrix.profile != 'consumer'
         run: |
           bash -n scripts/check_manager_operations_native.sh
           node --check scripts/check_manager_operations_workspace.mjs
-          bash scripts/check_manager_operations_native.sh .upstream workspace "$RUNNER_TEMP/install-workspace-playwright" "$RUNNER_TEMP/install-workspace-browsers"
+          bash scripts/check_manager_operations_native.sh .upstream "${{ matrix.profile }}" "$RUNNER_TEMP/install-workspace-playwright" "$RUNNER_TEMP/install-workspace-browsers"

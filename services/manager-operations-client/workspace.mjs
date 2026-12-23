@@ -38,8 +38,10 @@ export async function workspace(configFile,stateDir,action){
  require(actions.has(action),'INVALID_REFERENCE');
  require(process.platform==='linux'&&process.getuid?.()>0&&process.env.CI==='true'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted');
  const config=privateRead(configFile);privatePath(stateDir,true);
- // Source-only profile in this increment. Builds require a separate acceptance.
- require(config.expected?.modes?.length===1&&config.expected.modes[0]==='source_only');
+ // One server-provisioned mode per private intent directory. Never accept a
+ // mode, path, approval or recovery action from the browser.
+ require(config.expected?.modes?.length===1&&['source_only','build'].includes(config.expected.modes[0]));
+ const selectedMode=config.expected.modes[0];
  const c=createOperationConsumer(config);
  const lock=join(stateDir,'workspace.lock');
  let fd;
@@ -51,14 +53,14 @@ export async function workspace(configFile,stateDir,action){
   const attempted=n=>getOptional(path(n+'-attempt'))!==null;
   const snapshot=async(error=null)=>{
    const first=prepared(),entry=saved();
-   const v={contract:SCHEMA,grants_authority:false,mode:'isolated-lab',target:config.expected.target,instance:config.expected.instance,
+   const v={contract:SCHEMA,grants_authority:false,mode:'isolated-lab',install_mode:selectedMode,target:config.expected.target,instance:config.expected.instance,
     job_id:first?.job_id??null,decision:null,job:null,receipt:null,error,can_prepare:false,can_submit:false,can_run:false,
     prepare_attempted:!!first,submit_attempted:attempted('submit'),run_attempted:attempted('run')};
    if(!first){
     try{await c.describe();v.can_prepare=!error;}catch(e){v.error=code(e);}
     return v;
    }
-   require(validId(first.job_id)&&first.request_utf8===draftBytes('source_only'),'WORKSPACE_HOLD');
+   require(validId(first.job_id)&&first.request_utf8===draftBytes(selectedMode),'WORKSPACE_HOLD');
    if(!entry){v.error=v.error??'WORKSPACE_HOLD';return v;}
    require(entry.intent?.job_id===first.job_id&&entry.intent?.request_utf8===first.request_utf8,'WORKSPACE_HOLD');
    // The retained initial review is a reference only; every displayed current
@@ -81,7 +83,7 @@ export async function workspace(configFile,stateDir,action){
   try{
    if(action==='prepare'){
     require(before.can_prepare,'WORKSPACE_HOLD');
-    const first={job_id:randomBytes(16).toString('hex'),request_utf8:draftBytes('source_only')};
+    const first={job_id:randomBytes(16).toString('hex'),request_utf8:draftBytes(selectedMode)};
     put(path('prepare-attempt'),first);
     const result=await c.prepare(first.job_id,first.request_utf8);
     put(path('intent'),result);

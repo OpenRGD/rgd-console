@@ -6,12 +6,13 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 assert.equal(process.env.CI,'true');assert.equal(process.getuid(),24004);
-const [base,control]=process.argv.slice(2);
+const [base,control,profile='workspace']=process.argv.slice(2);
+const build=profile==='workspace-build',recovery=profile==='workspace-recovery';
 const token=readFileSync(control+'/token','utf8').trim();
 assert.match(token,/^[a-f0-9]{64}$/);
 const mark=name=>writeFileSync(control+'/'+name,'ok\n');
 async function wait(name){
- const end=Date.now()+100_000;
+ const end=Date.now()+250_000;
  while(!existsSync(control+'/'+name)){if(Date.now()>end)throw Error('Phase timeout '+name);await delay(100);}
 }
 const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
@@ -50,7 +51,9 @@ try{
   return page.evaluate(async({action,extras})=>{const r=await fetch('/manager-install-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extras})});return {status:r.status,body:await r.json()};},{action,extras});
  }
  await ready(prepare);assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
- assert.equal((await post('approve')).status,400);
+ for(const action of ['approve','revoke','cancel','reconcile'])assert.equal((await post(action)).status,400);
+ assert.equal((await post('prepare',{mode:'build'})).status,400);
+ assert.equal((await state()).install_mode,build?'build':'source_only');
  assert.equal((await post('prepare',{job_id:'a'.repeat(32)})).status,400);
  const foreign=await ctx.request.post(base+'/manager-install-api',{headers:{Origin:'https://example.invalid','Sec-Fetch-Site':'cross-site','Content-Type':'application/json'},data:'{"action":"prepare"}'});
  assert.equal(foreign.status(),403);
@@ -58,7 +61,9 @@ try{
  await prepare.click();
  await view.getByText('In attesa di approvazione',{exact:true}).waitFor();
  let v=await state();
- assert.equal(v.decision.state,'PENDING');assert.equal(v.job,null);assert.equal(v.can_submit,false);
+ assert.equal(v.decision.state,'PENDING');
+ assert.equal(v.decision.review.plan.mode,build?'build':'source_only');
+ assert.equal(v.decision.review.plan.build_scripts_may_execute,build);assert.equal(v.job,null);assert.equal(v.can_submit,false);
  assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
  const refused=await post('submit');assert.equal(refused.body.error,'APPROVAL_REQUIRED');assert.equal(refused.body.submit_attempted,false);
  assert.equal((await post('run')).body.run_attempted,false);
@@ -76,8 +81,34 @@ try{
  const duplicate=await post('submit');assert.equal(duplicate.body.error,'APPROVAL_REQUIRED');assert.equal(duplicate.body.job.job_id,original);
  await page.reload();await view.getByText('In coda',{exact:true}).waitFor();await ready(run);
  mark('queued');await wait('execute');
+ if(profile==='workspace-revoke'||profile==='workspace-cancel'){
+  await refresh.click();
+  const expected=profile==='workspace-revoke'?'QUEUED':'CANCELLED';
+  const label=profile==='workspace-revoke'?'Revocato':'Annullato';
+  await view.getByText(label,{exact:true}).waitFor();
+  v=await state();
+  assert.equal(v.job.state,expected);assert.equal(v.job.job_id,original);
+  assert.equal(v.can_run,false);assert.equal(v.receipt,null);
+  assert.equal(await run.isDisabled(),true);
+  assert.equal((await post('run')).body.run_attempted,false);
+  await page.reload();await view.getByText(label,{exact:true}).waitFor();
+  assert.equal((await state()).job_id,original);assert.equal(await run.isDisabled(),true);
+  assert.deepEqual(legacy,[]);
+  writeFileSync(control+'/result.json',JSON.stringify(v));
+  console.log('PASS native browser observes independent '+profile+'; no execution');
+ }else{
  await run.click();
- const end=Date.now()+120000;
+ if(recovery){
+  await ready(refresh);mark('run-requested');await wait('restarted');
+  v=await state();
+  assert.equal(v.error,'INSTANCE_CHANGED');assert.equal(v.can_run,false);
+  assert.equal(v.job_id,original);assert.equal(v.receipt,null);mark('stale-fenced');
+  await wait('rebound');await refresh.click();v=await state();
+  assert.equal(v.job.state,'RUNNING');assert.equal(v.job.job_id,original);
+  assert.equal(v.receipt,null);assert.equal(v.can_run,false);assert.equal(await run.isDisabled(),true);
+  mark('observed-uncertain');await wait('reconciled');await refresh.click();
+ }
+ const end=Date.now()+650000;
  for(;;){
   if(await view.getByText('Ricevuta verificata',{exact:true}).isVisible())break;
   if(Date.now()>end)throw Error('Receipt not observed');
@@ -85,14 +116,17 @@ try{
   if(await refresh.isEnabled())await refresh.click();
  }
  v=await state();assert.equal(v.job.state,'SUCCEEDED');assert.equal(v.receipt.receipt_sha256,v.job.receipt_sha256);assert.equal(v.job.job_id,original);
- assert.equal(v.receipt.receipt.binary_sha256,null);assert.equal(v.receipt.receipt.actuation_enabled,false);
+ if(build){assert.match(v.receipt.receipt.binary_sha256,/^sha256:[a-f0-9]{64}$/);assert.equal(v.receipt.receipt.local_installation_state,'ready');}
+ else{assert.equal(v.receipt.receipt.binary_sha256,null);assert.equal(v.receipt.receipt.local_installation_state,'source_only');}
+ assert.equal(v.receipt.receipt.runtime_evaluated,false);assert.equal(v.receipt.receipt.actuation_enabled,false);
  assert.equal(await run.isDisabled(),true);assert.equal(await submit.isDisabled(),true);
  await page.reload();await view.getByText('Ricevuta verificata',{exact:true}).waitFor();
  assert.equal((await state()).job_id,original);assert.equal(await run.isDisabled(),true);
  assert.deepEqual(legacy,[]);
  assert.ok(mutations.every(p=>p==='/manager-install-api'));
  writeFileSync(control+'/result.json',JSON.stringify(v));
- console.log('PASS native Chromium: exact review, external approval, explicit queued/run, reload fencing, verified source-only receipt and no fallback');
+ console.log('PASS native Chromium: '+profile+', exact independent approval, one explicit run, verified receipt and no fallback');
+ }
 }catch(e){
  writeFileSync(control+'/failure',String(e?.stack??e).slice(0,6000));throw e;
 }finally{await browser.close();}

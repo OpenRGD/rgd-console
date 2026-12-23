@@ -32,7 +32,14 @@ owner_pid=''
 web_pid=''
 browser_pid=''
 browser_mode=false
-if [[ "${2:-}" == workspace ]]; then browser_mode=true; fi
+profile="${2:-consumer}"
+case "$profile" in
+ consumer) ;;
+ workspace|workspace-build|workspace-revoke|workspace-cancel|workspace-recovery) browser_mode=true ;;
+ *) echo 'Unknown lab profile' >&2; exit 1 ;;
+esac
+install_mode=source_only
+if [[ "$profile" == workspace-build ]]; then install_mode=build; fi
 cleanup(){
  local rc=$?
  set +e
@@ -77,13 +84,27 @@ chmod -R a+rX "$stage/code"
 sudo install -d -m 0711 -o 24001 -g 24001 "$stage/lab"
 paths="$stage/code/owner/src:$stage/code/owner/tests:$stage/code/legacy"
 for component in module-publication module-vocabulary release-ledger release-admission module-planning manager-service; do paths="$paths:$stage/code/core/contracts/$component/v0.1.0"; done
+# Use the actual runner Rust toolchain directly, without copying runner
+# credentials, homes or rustup shims into the owner identity.
+owner_path=/usr/local/bin:/usr/bin:/bin
+if [[ "$install_mode" == build ]]; then
+ toolchain="$(dirname "$(dirname "$(rustup which cargo)")")"
+ cp -a "$toolchain" "$stage/toolchain"
+ chmod -R a+rX "$stage/toolchain"
+ owner_path="$stage/toolchain/bin:$owner_path"
+fi
 role(){
  local account="$1"; shift
- sudo -u "$account" env -i HOME=/tmp LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$paths" CI=true "$@"
+ local path=/usr/local/bin:/usr/bin:/bin
+ if [[ "$account" == rgd-manager-ci ]]; then path="$owner_path"; fi
+ sudo -u "$account" env -i HOME=/tmp LANG=C.UTF-8 PATH="$path" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$paths" CI=true "$@"
 }
-# Owner provisions ephemeral direct peer identities and independent source-only
-# policy, using the existing fixture; no build scripts admitted by this grant.
-role rgd-manager-ci "$python" - "$stage/lab" <<'PY' > "$stage/context.json"
+if [[ "$install_mode" == build ]]; then
+ role rgd-manager-ci cargo --version
+ role rgd-manager-ci rustc --version
+fi
+# Each scenario uses its own fresh grant and private prefix.
+role rgd-manager-ci "$python" - "$stage/lab" "$install_mode" <<'PY' > "$stage/context.json"
 from pathlib import Path
 import json,sys,os
 from operation_lab import provision
@@ -92,7 +113,7 @@ from rgd_module_manager.discovery import discover_legacy
 from rgd_module_manager.legacy import LegacyReader
 assert os.geteuid()==24001
 root=Path(sys.argv[1])
-journal=provision(root,modes=("source_only",))
+journal=provision(root,modes=(sys.argv[2],))
 g=json.loads((root/"manager/grant.json").read_bytes())
 scope=digest(encode_proposal({key:g[key] for key in ("target_id","prefix_sha256","operator","console")}))
 source=discover_legacy(LegacyReader(journal.root))["source_sha256"]
@@ -109,18 +130,36 @@ role rgd-operator-ci test ! -x "$stage/lab/state"
 # Out-of-band owner instance comes from startup stdout, not discovery/trust
 # on first use. Unique private loopback port on the disposable runner.
 port="$("$python" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
-role rgd-manager-ci "$python" -B -c 'import os,sys,signal;from pathlib import Path;from rgd_module_manager.operation_transport import main;signal.signal(signal.SIGINT,signal.default_int_handler);Path(sys.argv[1]).write_text(str(os.getpid()));raise SystemExit(main(sys.argv[2:]))' "$stage/lab/owner.pid" --identity "$stage/lab/manager" --port "$port" serve --prefix "$stage/lab/state" > "$stage/owner.ready" 2> "$stage/owner.log" &
-owner_pid=$!
-# sudo starts the unprivileged process; terminate by its exact PID only.
-for n in $(seq 1 120); do
- if [[ -s "$stage/owner.ready" ]]; then break; fi
- kill -0 "$owner_pid"
- sleep .1
-done
-instance="$(head -n1 "$stage/owner.ready")"
-[[ "$instance" =~ ^[a-f0-9]{32}$ ]]
-# Exact PID written by this unprivileged process, not a process-name search.
-test "$(ps -o uid= -p "$(sudo cat "$stage/lab/owner.pid")" | tr -d ' ')" = 24001
+start_owner(){
+ local fault="$1"
+ role rgd-manager-ci "$python" -B -c '
+import os,sys,signal
+from pathlib import Path
+from rgd_module_manager import installation as inst
+from rgd_module_manager.operation_transport import main
+signal.signal(signal.SIGINT,signal.default_int_handler)
+Path(sys.argv[1]).write_text(str(os.getpid()))
+# Same disposable post-publication fault as pinned owner accept_install.py.
+if sys.argv[2]=="crash":
+    publish=inst.publish_noreplace
+    def terminate_after_publication(stage,final):
+        publish(stage,final)
+        os._exit(73)
+    inst.publish_noreplace=terminate_after_publication
+raise SystemExit(main(sys.argv[3:]))
+' "$stage/lab/owner.pid" "$fault" --identity "$stage/lab/manager" --port "$port" serve --prefix "$stage/lab/state" > "$stage/owner.ready" 2> "$stage/owner.log" &
+ owner_pid=$!
+ for n in $(seq 1 120); do
+  if [[ -s "$stage/owner.ready" ]]; then break; fi
+  kill -0 "$owner_pid"; sleep .1
+ done
+ instance="$(head -n1 "$stage/owner.ready")"
+ [[ "$instance" =~ ^[a-f0-9]{32}$ ]]
+ test "$(ps -o uid= -p "$(sudo cat "$stage/lab/owner.pid")" | tr -d ' ')" = 24001
+}
+fault=normal
+if [[ "$profile" == workspace-recovery ]]; then fault=crash; fi
+start_owner "$fault"
 "$python" - "$stage" "$python" "$port" "$instance" "$paths" <<'PY'
 import json,sys
 from pathlib import Path
@@ -170,7 +209,7 @@ if $browser_mode; then
     curl -fsS --max-time 5 "http://127.0.0.1:$web_port/modules" >/dev/null
     sudo -u rgd-browser-ci env -i HOME="$stage/browser-private" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin CI=true \
         PLAYWRIGHT_BROWSERS_PATH="$stage/playwright-browsers" \
-        "$node" "$stage/code/console/scripts/check_manager_operations_workspace.mjs" "http://127.0.0.1:$web_port" "$stage/browser-private" > "$stage/browser.log" 2>&1 &
+        "$node" "$stage/code/console/scripts/check_manager_operations_workspace.mjs" "http://127.0.0.1:$web_port" "$stage/browser-private" "$profile" > "$stage/browser.log" 2>&1 &
     browser_pid=$!
     wait_browser(){
       for n in $(seq 1 600); do
@@ -188,7 +227,41 @@ if $browser_mode; then
     sudo -u rgd-browser-ci touch "$stage/browser-private/approved"
     wait_browser queued
     role rgd-manager-ci test ! -e "$stage/lab/state/modules"
+    if [[ "$profile" == workspace-revoke || "$profile" == workspace-cancel ]]; then
+      role rgd-operator-ci "$python" -B -s -P "$stage/code/check_manager_operations_operator.py" "$stage/lab" "$port" "$instance" "${profile#workspace-}" < "$stage/operator-review.json"
+    fi
     sudo -u rgd-browser-ci touch "$stage/browser-private/execute"
+    if [[ "$profile" == workspace-recovery ]]; then
+      wait_browser run-requested
+      # Wait for the deliberate owner exit before opening a new instance.
+      for n in $(seq 1 900); do
+        if ! kill -0 "$owner_pid" 2>/dev/null; then break; fi
+        sleep .2
+      done
+      if kill -0 "$owner_pid" 2>/dev/null; then echo 'Owner fault not reached' >&2; exit 1; fi
+      wait "$owner_pid" || test "$?" = 73
+      owner_pid=''
+      old_instance="$instance"
+      start_owner normal
+      test "$instance" != "$old_instance"
+      sudo -u rgd-browser-ci touch "$stage/browser-private/restarted"
+      wait_browser stale-fenced
+      # Trusted test harness provisions the new instance OUT OF BAND; neither
+      # browser nor Console can discover, change, or automatically adopt it.
+      sudo -u rgd-console-ci "$python" - "$stage/console-config.json" "$old_instance" "$instance" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1])
+v=json.loads(p.read_text())
+assert v["expected"]["instance"]==sys.argv[2]
+v["expected"]["instance"]=sys.argv[3]
+p.write_text(json.dumps(v))
+PY
+      sudo -u rgd-browser-ci touch "$stage/browser-private/rebound"
+      wait_browser observed-uncertain
+      role rgd-operator-ci "$python" -B -s -P "$stage/code/check_manager_operations_operator.py" "$stage/lab" "$port" "$instance" reconcile < "$stage/operator-review.json"
+      sudo -u rgd-browser-ci touch "$stage/browser-private/reconciled"
+    fi
     wait "$browser_pid"
     browser_pid=''
     cat "$stage/browser.log"
@@ -212,7 +285,7 @@ fi
 sudo kill -INT "$(sudo cat "$stage/lab/owner.pid")"
 wait "$owner_pid" || test "$?" = 130
 owner_pid=''
-role rgd-manager-ci "$python" - "$stage/lab/state" < /dev/null <<'PY'
+role rgd-manager-ci "$python" - "$stage/lab/state" "$profile" "$install_mode" <<'PY'
 from pathlib import Path
 import os,sys
 from rgd_module_manager.installation import InstallationEngine,writer_lock
@@ -223,14 +296,21 @@ assert os.geteuid()==24001
 j=JobJournal(InstallationEngine(root))
 with j._coordinator(),writer_lock(root):
     rows=j.list()
-    assert len(rows)==1 and rows[0]["state"]=="SUCCEEDED"
+    profile,mode=sys.argv[2:4]
+    expected={"workspace-revoke":"QUEUED","workspace-cancel":"CANCELLED"}.get(profile,"SUCCEEDED")
+    assert len(rows)==1 and rows[0]["state"]==expected
     job,receipt,submit,execution=j.operation(rows[0]["job_id"])
-    assert receipt is not None and submit is not None and submit==execution
-    life=Lifecycle(j).status("org.openrgd.calibration","0.2.0",probe=False)
-    assert life["installation"]=="source_only" and life["integrity"]=="verified_local"
-    assert life["activation"]=="disabled" and life["execution"]=="unknown" and life["health"]=="unknown"
-    assert not life["actuation_enabled"]
-print("PASS one real durable source-only install, verified owner receipt and locks, no runtime launch")
+    if expected=="SUCCEEDED":
+        assert receipt is not None and submit is not None and submit==execution
+        life=Lifecycle(j).status("org.openrgd.calibration","0.2.0",probe=False)
+        assert life["installation"]==("ready" if mode=="build" else "source_only") and life["integrity"]=="verified_local"
+        assert bool(receipt["binary_sha256"])==(mode=="build")
+        assert life["activation"]=="disabled" and life["execution"]=="unknown" and life["health"]=="unknown"
+        assert not life["actuation_enabled"]
+    else:
+        assert receipt is None and submit is not None and execution is None
+        assert not (root/"modules").exists()
+print("PASS one durable job, expected owner state and locks, no runtime launch")
 PY
 cat "$stage/result.json"
 if $browser_mode; then

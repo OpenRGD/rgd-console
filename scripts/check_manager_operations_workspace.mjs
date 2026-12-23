@@ -105,6 +105,7 @@ try{
   assert.equal(v.job_id,original);assert.equal(v.receipt,null);mark('stale-fenced');
   await wait('rebound');await refresh.click();v=await state();
   assert.equal(v.job.state,'RUNNING');assert.equal(v.job.job_id,original);
+  assert.equal(v.review_unavailable,true);assert.equal(v.error,null);
   assert.equal(v.receipt,null);assert.equal(v.can_run,false);assert.equal(await run.isDisabled(),true);
   mark('observed-uncertain');await wait('reconciled');await refresh.click();
  }
@@ -115,7 +116,7 @@ try{
   await delay(500);
   if(await refresh.isEnabled())await refresh.click();
  }
- v=await state();assert.equal(v.job.state,'SUCCEEDED');assert.equal(v.receipt.receipt_sha256,v.job.receipt_sha256);assert.equal(v.job.job_id,original);
+ v=await state();assert.equal(v.job.state,'SUCCEEDED');if(recovery){assert.equal(v.review_unavailable,true);assert.equal(v.error,null);}assert.equal(v.receipt.receipt_sha256,v.job.receipt_sha256);assert.equal(v.job.job_id,original);
  if(build){assert.match(v.receipt.receipt.binary_sha256,/^sha256:[a-f0-9]{64}$/);assert.equal(v.receipt.receipt.local_installation_state,'ready');}
  else{assert.equal(v.receipt.receipt.binary_sha256,null);assert.equal(v.receipt.receipt.local_installation_state,'source_only');}
  assert.equal(v.receipt.receipt.runtime_evaluated,false);assert.equal(v.receipt.receipt.actuation_enabled,false);

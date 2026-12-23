@@ -54,7 +54,7 @@ export async function workspace(configFile,stateDir,action){
   const snapshot=async(error=null)=>{
    const first=prepared(),entry=saved();
    const v={contract:SCHEMA,grants_authority:false,mode:'isolated-lab',install_mode:selectedMode,target:config.expected.target,instance:config.expected.instance,
-    job_id:first?.job_id??null,decision:null,job:null,receipt:null,error,can_prepare:false,can_submit:false,can_run:false,
+    job_id:first?.job_id??null,decision:null,review_unavailable:false,job:null,receipt:null,error,can_prepare:false,can_submit:false,can_run:false,
     prepare_attempted:!!first,submit_attempted:attempted('submit'),run_attempted:attempted('run')};
    if(!first){
     try{await c.describe();v.can_prepare=!error;}catch(e){v.error=code(e);}
@@ -65,9 +65,17 @@ export async function workspace(configFile,stateDir,action){
    require(entry.intent?.job_id===first.job_id&&entry.intent?.request_utf8===first.request_utf8,'WORKSPACE_HOLD');
    // The retained initial review is a reference only; every displayed current
    // state comes from the actual owner. No success inferred from markers.
-   let review=null,job=null;
-   try{review=await c.review(entry.intent);v.decision=review;}catch(e){v.error=v.error??code(e);}
+   let review=null,job=null,reviewError=null;
+   try{review=await c.review(entry.intent);v.decision=review;}catch(e){reviewError=code(e);}
+   // A cancelled or recovered historical job can outlive the in-memory
+   // review. Verify the complete provisioned scope before observing it.
+   // Do not turn a missing review into a new approval or hide other errors.
+   if(reviewError==='NOT_FOUND'){
+    try{await c.describe();}catch(e){v.error=v.error??code(e);return v;}
+   }
    try{job=await c.getJob(entry.intent);v.job=job;}catch(e){if(code(e)!=='NOT_FOUND'||v.submit_attempted)v.error=v.error??code(e);}
+   if(reviewError==='NOT_FOUND'&&job){v.review_unavailable=true;}
+   else if(reviewError){v.error=v.error??reviewError;}
    if(job?.state==='SUCCEEDED'){
     try{v.receipt=await c.receipt(entry.intent);}catch(e){v.error=v.error??code(e);}
    }

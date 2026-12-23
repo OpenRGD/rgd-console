@@ -8,7 +8,7 @@ type Review={job_id:string;plan_sha256:string;target_id:string;service_instance_
 type Decision={review:Review;review_sha256:string;state:string};
 type Job={job_id:string;state:string;reason:string;receipt_sha256:string|null;event_sequence:number};
 type Receipt={receipt_sha256:string;receipt:{local_installation_state:string;source_tree_sha256:string;binary_sha256:string|null;runtime_evaluated:false;actuation_enabled:false}};
-type State={contract:string;grants_authority:false;mode:'isolated-lab'|'unavailable';install_mode?:'source_only'|'build';target?:string;instance?:string;job_id?:string|null;decision?:Decision|null;job?:Job|null;receipt?:Receipt|null;error?:string|null;can_prepare?:boolean;can_submit?:boolean;can_run?:boolean;submit_attempted?:boolean;run_attempted?:boolean};
+type State={contract:string;grants_authority:false;mode:'isolated-lab'|'unavailable';install_mode?:'source_only'|'build';target?:string;instance?:string;job_id?:string|null;decision?:Decision|null;review_unavailable?:boolean;job?:Job|null;receipt?:Receipt|null;error?:string|null;can_prepare?:boolean;can_submit?:boolean;can_run?:boolean;submit_attempted?:boolean;run_attempted?:boolean};
 const CONTRACT='console.install-workspace.v0.1-candidate';
 const text:Record<string,string>={PENDING:'In attesa di approvazione',APPROVED:'Approvato dall’operatore',REVOKED:'Revocato',EXPIRED:'Scaduto',CONSUMED:'Approvazione consumata',QUEUED:'In coda',RUNNING:'In esecuzione',SUCCEEDED:'Completato',FAILED:'Fallito',INTERRUPTED:'Interrotto',RECOVERY_REQUIRED:'Ripristino richiesto',CANCELLED:'Annullato'};
 const label=(s:string)=>Object.prototype.hasOwnProperty.call(text,s)?text[s]:s;
@@ -36,7 +36,7 @@ export function AuthorizedInstallWorkspace(){
  const canRun=valid&&state?.can_run&&fresh&&!busy;
  const problem=error??state?.error;
  const build=state?.install_mode==='build';
- const recovery=j?.state==='RECOVERY_REQUIRED'||j?.state==='RUNNING'&&!!problem;
+ const recovery=j?.state==='RECOVERY_REQUIRED'||j?.state==='RUNNING'&&(!!problem||state?.review_unavailable);
  return <section data-testid="authorized-install-workspace">
   <SectionHeading overline="MODULES / OPENRGD" title="Installazione autorizzata" description="Piano del Manager, approvazione indipendente, invio esplicito e ricevuta. Nessun avvio del modulo o del robot." extra={<Pill tone="amber"><ShieldCheck size={14}/> Laboratorio isolato</Pill>}/>
   <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber/25 p-4 text-xs leading-5 text-amber"><p>Sessione CI a profilo singolo, predisposta dal server. Identità e prefisso di laboratorio. La Console non possiede le credenziali dell’operatore e non può approvare.</p><button className={button} disabled={busy} onClick={()=>void request()}><RefreshCw size={14}/> Aggiorna stato</button></div>
@@ -58,7 +58,7 @@ export function AuthorizedInstallWorkspace(){
      </dl>
      <details><summary className="cursor-pointer text-xs text-mint">Piano e review completi</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#0a141d] p-3 text-xs">{JSON.stringify(d,null,2)}</pre></details>
      <p className="text-xs leading-5 text-muted">L’operatore deve leggere lo stesso ID e gli stessi digest attraverso il proprio client indipendente. Poi aggiorna questa vista. Nessuna approvazione dal browser. {build?'Per il piano build, l’operatore deve confermare espressamente gli script di compilazione nel suo client.':''}</p>
-    </>:<p className="text-sm text-muted">Nessun piano corrente verificato.</p>}</div>
+    </>:<p className="text-sm text-muted">{state.review_unavailable?'Review non più disponibile presso l’owner: il job storico è consultabile, ma nessuna nuova operazione è autorizzata.':'Nessun piano corrente verificato.'}</p>}</div>
    </Panel>
    <Panel title="3 · Operazione" subtitle="Invio ed esecuzione sono due azioni separate">
     <div className="space-y-4 p-5"><div className="flex flex-wrap items-center gap-2"><button className={button} disabled={!canSubmit} onClick={()=>void request('submit')}>Invia job</button><button className={button} disabled={!canRun} onClick={()=>void request('run')}>Esegui installazione</button>{j&&<Pill tone={j.state==='SUCCEEDED'?'mint':'neutral'}>{label(j.state)}</Pill>}</div>

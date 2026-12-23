@@ -2,18 +2,52 @@
 import {useEffect,useRef,useState} from 'react';
 import {RefreshCw,ShieldCheck} from 'lucide-react';
 import {Panel,Pill,SectionHeading,useNow} from './ui';
+import type {OperatorEvidence} from '../lib/operator-evidence';
 
 type Plan={module_id:string;module_version:string;mode:string;source_commit:string;descriptor_sha256:string;prefix_sha256:string;request_sha256:string;policy_sha256:string;host_profile:string;build_scripts_may_execute:boolean};
 type Review={job_id:string;plan_sha256:string;target_id:string;service_instance_id:string;scope_sha256:string;grant_sha256:string;source_sha256:string;expires_at:number;plan:Plan};
 type Decision={review:Review;review_sha256:string;state:string};
 type Job={job_id:string;state:string;reason:string;receipt_sha256:string|null;event_sequence:number};
 type Receipt={receipt_sha256:string;receipt:{local_installation_state:string;source_tree_sha256:string;binary_sha256:string|null;runtime_evaluated:false;actuation_enabled:false}};
-type State={contract:string;grants_authority:false;mode:'isolated-lab'|'unavailable';install_mode?:'source_only'|'build';target?:string;instance?:string;job_id?:string|null;decision?:Decision|null;review_unavailable?:boolean;job?:Job|null;receipt?:Receipt|null;error?:string|null;can_prepare?:boolean;can_submit?:boolean;can_run?:boolean;submit_attempted?:boolean;run_attempted?:boolean};
+type State={operator_evidence?:OperatorEvidence;contract:string;grants_authority:false;mode:'isolated-lab'|'unavailable';install_mode?:'source_only'|'build';target?:string;instance?:string;job_id?:string|null;decision?:Decision|null;review_unavailable?:boolean;job?:Job|null;receipt?:Receipt|null;error?:string|null;can_prepare?:boolean;can_submit?:boolean;can_run?:boolean;submit_attempted?:boolean;run_attempted?:boolean};
 const CONTRACT='console.install-workspace.v0.1-candidate';
 const text:Record<string,string>={PENDING:'In attesa di approvazione',APPROVED:'Approvato dall’operatore',REVOKED:'Revocato',EXPIRED:'Scaduto',CONSUMED:'Approvazione consumata',QUEUED:'In coda',RUNNING:'In esecuzione',SUCCEEDED:'Completato',FAILED:'Fallito',INTERRUPTED:'Interrotto',RECOVERY_REQUIRED:'Ripristino richiesto',CANCELLED:'Annullato'};
 const label=(s:string)=>Object.prototype.hasOwnProperty.call(text,s)?text[s]:s;
 const button='inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-slate-200 hover:border-mint/50 disabled:opacity-40';
 function Field({name,value}:{name:string;value:string}){return <div className="min-w-0"><dt className="mb-1 text-[11px] uppercase tracking-wide text-muted">{name}</dt><dd className="break-all font-mono text-xs text-slate-200">{value}</dd></div>;}
+function OperatorIdentityEvidence({e,decision,now,busy,problem}:{e:OperatorEvidence;decision:Decision|null|undefined;now:number;busy:boolean;problem:boolean}){
+ const matched=!busy&&!problem&&e.schema==='console.operator-evidence.v0.1-lab'&&e.classification==='synthetic_offline_comparison'&&e.status==='MATCHED_DECLARATIONS_ONLY'&&e.expires_at!==null&&e.expires_at>now/1000;
+ const ref=matched&&decision?.state==='PENDING'&&decision.review.expires_at>now/1000?{job_id:decision.review.job_id,plan_sha256:decision.review.plan_sha256,review_sha256:decision.review_sha256}:null;
+ const status=matched?'Dichiarazioni sintetiche corrispondenti':busy?'Aggiornamento in corso':!problem&&e.status==='CONTEXT_MISMATCH'?'Contesto non corrispondente':e.status==='STALE'||(e.expires_at!==null&&e.expires_at<=now/1000)?'Evidenza scaduta':'Evidenza non disponibile';
+ return <section data-testid="operator-identity-evidence" className="space-y-4">
+  <Panel title="Identità e autorità" subtitle="Core · proiezione sintetica offline, non autenticazione">
+   <div className="space-y-4 p-5">
+    <div className="flex flex-wrap gap-2"><Pill tone="amber">Ammissione umana HOLD</Pill><Pill>{status}</Pill></div>
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+     <Field name="HUMAN" value={matched?'Dichiarazione confrontata':'Non disponibile'}/>
+     <Field name="HUMAN_APPOINTMENT" value="Non verificato"/>
+     <Field name="Holder / sessione umana" value="Non verificati"/>
+     <Field name="WORKLOAD_SERVICE" value={matched?'Dichiarazione separata confrontata':'Non disponibile'}/>
+     <Field name="Autorità corrente" value="Non verificata"/>
+     <Field name="Mapping umano → Manager" value={matched?'Non rappresentabile senza contratto owner':'Non disponibile'}/>
+     <Field name="Origine / data fixture" value={matched&&e.as_of!==null?'Core C.2B · '+new Date(e.as_of*1000).toISOString():'Non disponibile'}/>
+    </dl>
+    <p className="text-xs leading-5 text-muted">Una corrispondenza tra dichiarazioni non è un’identità verificata, un ruolo, un’autorizzazione o una prova di presenza. I controlli di installazione sottostanti appartengono esclusivamente al profilo Manager con peer sintetici indipendenti.</p>
+   </div>
+  </Panel>
+  <Panel title="Confini operativi" subtitle="Stessa esperienza, autorità distinte">
+   <div className="grid gap-4 p-5 sm:grid-cols-2">
+    <div className="space-y-2"><Pill>Module Manager · laboratorio</Pill><p className="text-xs text-muted">Piano e decisione dell’owner; submit e run distinti. Un’approvazione non abilita l’hardware.</p></div>
+    <div className="space-y-2"><Pill>PERIPH · offline</Pill><p className="text-xs text-muted">Capability dichiarata, disponibilità e autorizzazione sono separate. Nessuna risorsa o stato live verificato; nessun controllo hardware.</p></div>
+   </div>
+  </Panel>
+  <Panel title="Richiesta di approvazione indipendente" subtitle="Riferimento non autorizzante · nessun endpoint o credenziale">
+   <div className="space-y-3 p-5">
+    {ref?<><p className="text-xs text-muted">Trasferisci questi tre riferimenti al client indipendente già predisposto dall’owner. Quel client deve leggere di nuovo il piano e confermare la decisione e il consenso build, se richiesto. Non contiene un permesso né un indirizzo di destinazione.</p><pre data-testid="independent-review-reference" className="whitespace-pre-wrap break-all rounded-lg bg-[#0a141d] p-3 text-xs">{JSON.stringify(ref,null,2)}</pre></>:<p className="text-xs text-muted">Nessun riferimento corrente da presentare. Consulta la decisione dell’owner; nessuna nuova approvazione da questa pagina.</p>}
+   </div>
+  </Panel>
+ </section>;
+}
 export function AuthorizedInstallWorkspace(){
  const [state,setState]=useState<State|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
  const active=useRef(false),locked=useRef(false);
@@ -44,6 +78,7 @@ export function AuthorizedInstallWorkspace(){
   {busy&&<p role="status" className="mb-4 text-xs text-muted">Verifico con il Manager…</p>}
   {state?.mode==='unavailable'&&<Panel title="Workspace non disponibile"><p className="p-5 text-sm text-muted">Nessun fallback all’installer legacy. È necessaria una sessione di laboratorio esplicitamente predisposta.</p></Panel>}
   {state?.mode==='isolated-lab'&&<div className="space-y-5">
+   {state.operator_evidence&&<OperatorIdentityEvidence e={state.operator_evidence} decision={d} now={now} busy={busy} problem={!!problem}/>}
    <Panel title="1 · Richiesta" subtitle="Release ammessa dalla policy owner">
     <div className="space-y-4 p-5"><div className="flex items-center justify-between gap-3"><strong>Calibration · 0.2.0</strong><Pill tone={build?'amber':'neutral'}>{build?'Compilazione richiesta':'Solo sorgenti'}</Pill></div>
      <dl className="grid gap-3 sm:grid-cols-2"><Field name="Target" value={state.target??'—'}/><Field name="Istanza servizio" value={state.instance??'—'}/>{state.job_id&&<Field name="ID intento / job" value={state.job_id}/>}</dl>

@@ -1,6 +1,8 @@
 import {execFile} from 'node:child_process';
 import {timingSafeEqual} from 'node:crypto';
-import {isAbsolute,basename} from 'node:path';
+import {isAbsolute,basename,join} from 'node:path';
+import {openSync,closeSync,fstatSync,readSync,constants} from 'node:fs';
+import {projectOperatorEvidence} from './operator-evidence.ts';
 import {parseVisualJson} from './visual-json.ts';
 
 const contract='console.install-workspace.v0.1-candidate';
@@ -29,6 +31,22 @@ function allowed(req:Request,c:Config,write:boolean){
  const matches=(h.get('cookie')??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('rgd_install_lab='));
  const value=matches.length===1?matches[0].slice('rgd_install_lab='.length):'';
  return exact(value)&&timingSafeEqual(new TextEncoder().encode(value),new TextEncoder().encode(c.token));
+}
+// Separate optional display-only fixture. No user path, claim, principal or
+// evidence upload. The existing protected lab route remains the only entry.
+function operatorEvidence(c:Config,state:object){
+ let fd:number|undefined,fixture:unknown=null;
+ try{
+  fd=openSync(join(c.state,'operator-evidence-fixture.json'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  const s=fstatSync(fd);
+  if(!s.isFile()||s.uid!==process.getuid?.()||s.nlink!==1||(s.mode&0o777)!==0o600||s.size<1||s.size>4096)throw Error();
+  const buf=Buffer.alloc(4097);let total=0;
+  while(total<buf.length){const n=readSync(fd,buf,total,buf.length-total,null);if(!n)break;total+=n;}
+  if(total!==s.size||total>4096)throw Error();
+  fixture=parseVisualJson(buf.subarray(0,total).toString('utf8'),4096);
+ }catch{fixture=null;}
+ finally{if(fd!==undefined)closeSync(fd);}
+ return projectOperatorEvidence(fixture,state,Math.floor(Date.now()/1000));
 }
 let busy=false;
 export async function installationWorkspace(req:Request,write=false):Promise<Response>{
@@ -65,7 +83,7 @@ export async function installationWorkspace(req:Request,write=false):Promise<Res
     }catch{reject(Error('UNCONFIRMED'));}
    });
   });
-  return respond(result);
+  return respond(process.env.CONSOLE_OPERATOR_EVIDENCE==='ci-synthetic-v1'?{...result,operator_evidence:operatorEvidence(c,result)}:result);
  }catch{return failure('UNCONFIRMED',503);}
  finally{busy=false;}
 }

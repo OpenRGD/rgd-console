@@ -9,6 +9,9 @@ on:
       - 'apps/web/src/lib/manager-bridge-contract.ts'
       - 'apps/web/src/lib/visual-json.ts'
       - 'apps/web/src/lib/manager-install-workspace-server.ts'
+      - 'apps/web/src/lib/operator-evidence.ts'
+      - 'scripts/operator-evidence.test.mjs'
+      - 'scripts/check_manager_operator_evidence.py'
       - 'apps/web/src/components/authorized-install-workspace.tsx'
       - 'apps/web/app/manager-install-api/**'
       - 'apps/web/app/modules/page.tsx'
@@ -23,6 +26,9 @@ on:
       - 'apps/web/src/lib/manager-bridge-contract.ts'
       - 'apps/web/src/lib/visual-json.ts'
       - 'apps/web/src/lib/manager-install-workspace-server.ts'
+      - 'apps/web/src/lib/operator-evidence.ts'
+      - 'scripts/operator-evidence.test.mjs'
+      - 'scripts/check_manager_operator_evidence.py'
       - 'apps/web/src/components/authorized-install-workspace.tsx'
       - 'apps/web/app/manager-install-api/**'
       - 'apps/web/app/modules/page.tsx'
@@ -80,7 +86,9 @@ jobs:
           git merge-base --is-ancestor b2dcd5eaa0355b8bfc3696b02d09e6b1c734a581 HEAD
           git merge-base --is-ancestor a545e61cefbc9763340ff4f19f7e0fc128aa0793 HEAD
           git diff --exit-code 9a3563698ac37470ecd8d50ead7cf0c88857d528 HEAD -- apps/web/src/lib/manager-bridge-server.ts apps/web/src/lib/manager-bridge-contract.ts apps/web/app/manager-api services/manager-client services/module-agent services/api/src/module_manager.rs compose.rc-lab.yml docker-compose.yml deploy
-          node --experimental-strip-types --test scripts/manager-operations-client.test.mjs
+          git merge-base --is-ancestor 77193ec352d6f0b9e5c5ec71b8095ea9da65d5ad HEAD
+          git diff --exit-code 77193ec352d6f0b9e5c5ec71b8095ea9da65d5ad HEAD -- services/manager-operations-client apps/web/app/manager-install-api apps/web/src/components/peripherals-panel.tsx apps/web/src/lib/periph-readonly.ts release/periph-consumer-pin.json docs/PERIPH-CONSOLE-01.md
+          node --experimental-strip-types --test scripts/manager-operations-client.test.mjs scripts/operator-evidence.test.mjs
       - name: Actual separately enrolled Console consumer and owner source-only install
         if: matrix.profile == 'consumer'
         run: |

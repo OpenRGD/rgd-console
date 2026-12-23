@@ -19,7 +19,7 @@ const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usag
 try{
  const ctx=await browser.newContext({viewport:{width:1360,height:960}});
  // The lab owner provides this fixture session out of band. Not real IAM.
- const unauth=await ctx.request.get(base+'/manager-install-api');assert.equal(unauth.status(),403);
+ const unauth=await ctx.request.get(base+'/manager-install-api');assert.equal(unauth.status(),403);assert.equal('operator_evidence' in await unauth.json(),false);
  await ctx.addCookies([{name:'rgd_install_lab',value:token,url:base,httpOnly:true,sameSite:'Strict'}]);
  const page=await ctx.newPage(),mutations=[],legacy=[];
  page.on('request',req=>{
@@ -31,6 +31,8 @@ try{
  const view=page.getByTestId('authorized-install-workspace');
  const prepare=view.getByRole('button',{name:'Prepara piano',exact:true});
  const refresh=view.getByRole('button',{name:'Aggiorna stato',exact:true});
+ const evidence=view.getByTestId('operator-identity-evidence');
+ const reference=view.getByTestId('independent-review-reference');
  const submit=view.getByRole('button',{name:'Invia job',exact:true});
  const run=view.getByRole('button',{name:'Esegui installazione',exact:true});
  const ready=async btn=>{await btn.waitFor();await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===label&&!b.disabled),(await btn.textContent()).trim());};
@@ -44,7 +46,12 @@ try{
    const v=response.body;
    if(response.status===409&&v.error==='WORKSPACE_BUSY'&&Date.now()<end){await delay(100);continue;}
    assert.equal(v.mode,'isolated-lab','read failed: '+String(v.error));
-   assert.equal(v.grants_authority,false);return v;
+   assert.equal(v.grants_authority,false);
+   const e=v.operator_evidence;assert.ok(e,'missing opt-in synthetic projection');
+   assert.equal(e.classification,'synthetic_offline_comparison');
+   for(const k of ['identity_verified','appointment_verified','holder_verified','current_authority_verified','grants_authority','actuation_enabled'])assert.equal(e[k],false);
+   assert.ok(!JSON.stringify(e).includes('synthetic-human'));assert.ok(!JSON.stringify(e).includes('identity.invalid'));
+   return v;
   }
  }
  async function post(action,extras={}){
@@ -53,7 +60,11 @@ try{
  await ready(prepare);assert.equal(await submit.isDisabled(),true);assert.equal(await run.isDisabled(),true);
  for(const action of ['approve','revoke','cancel','reconcile'])assert.equal((await post(action)).status,400);
  assert.equal((await post('prepare',{mode:'build'})).status,400);
- assert.equal((await state()).install_mode,build?'build':'source_only');
+ const initial=await state();assert.equal(initial.install_mode,build?'build':'source_only');
+ assert.equal(initial.operator_evidence.status,'UNAVAILABLE');
+ await evidence.getByText('Ammissione umana HOLD',{exact:true}).waitFor();
+ assert.equal(await reference.count(),0);
+ for(const extra of [{issuer:'self'},{principal:'operator'},{target:'foreign'},{host_id:'foreign'},{robot_id:'foreign'},{scope:'foreign'},{operator_evidence:{grants_authority:true}}])assert.equal((await post('prepare',extra)).status,400);
  assert.equal((await post('prepare',{job_id:'a'.repeat(32)})).status,400);
  const foreign=await ctx.request.post(base+'/manager-install-api',{headers:{Origin:'https://example.invalid','Sec-Fetch-Site':'cross-site','Content-Type':'application/json'},data:'{"action":"prepare"}'});
  assert.equal(foreign.status(),403);
@@ -68,11 +79,17 @@ try{
  const refused=await post('submit');assert.equal(refused.body.error,'APPROVAL_REQUIRED');assert.equal(refused.body.submit_attempted,false);
  assert.equal((await post('run')).body.run_attempted,false);
  const original=v.job_id,review=v.decision;
+ assert.equal(v.operator_evidence.status,'MATCHED_DECLARATIONS_ONLY');
+ assert.equal(v.operator_evidence.human_manager_mapping,'NOT_REPRESENTABLE');
+ await reference.waitFor();assert.deepEqual(JSON.parse(await reference.textContent()),{job_id:original,plan_sha256:review.review.plan_sha256,review_sha256:review.review_sha256});
+ assert.equal(await evidence.getByRole('button').count(),0);
+ assert.equal(await evidence.getByRole('link').count(),0);
  writeFileSync(control+'/review.json',JSON.stringify({decision:review,intent:{job_id:original}}));
  await page.reload();await view.getByText('In attesa di approvazione',{exact:true}).waitFor();
  assert.equal((await state()).job_id,original);assert.equal(await prepare.isDisabled(),true);
  mark('pending');await wait('approved');
  await refresh.click();await view.getByText('Approvato dall’operatore',{exact:true}).waitFor();await ready(submit);
+ assert.equal(await reference.count(),0);
  assert.equal(await run.isDisabled(),true);
  assert.deepEqual((await state()).decision.review,review.review);
  await submit.click();await view.getByText('In coda',{exact:true}).waitFor();
@@ -107,6 +124,7 @@ try{
   assert.ok(v.job,'historical read failed: '+JSON.stringify({error:v.error,review_unavailable:v.review_unavailable}));
   assert.equal(v.job.state,'RUNNING');assert.equal(v.job.job_id,original);
   assert.equal(v.review_unavailable,true);assert.equal(v.error,null);
+  assert.equal(v.operator_evidence.status,'CONTEXT_MISMATCH');assert.equal(await reference.count(),0);
   assert.equal(v.receipt,null);assert.equal(v.can_run,false);assert.equal(await run.isDisabled(),true);
   assert.equal(v.decision,null);assert.equal(v.can_submit,false);
   for(const action of ['submit','run']){const denied=await post(action);assert.equal(denied.body.error,'APPROVAL_REQUIRED');assert.equal(denied.body.job.job_id,original);}
@@ -133,6 +151,7 @@ try{
   await wait('rebound-again');await page.reload();
   await view.getByText('Ricevuta verificata',{exact:true}).waitFor();v=await state();
   assert.equal(v.error,null);assert.equal(v.review_unavailable,true);assert.equal(v.decision,null);
+  assert.equal(v.operator_evidence.status,'CONTEXT_MISMATCH');assert.equal(await reference.count(),0);
   assert.deepEqual(v.job,historical.job);assert.deepEqual(v.receipt,historical.receipt);
   assert.equal(v.can_submit,false);assert.equal(v.can_run,false);
   assert.equal(v.submit_attempted,true);assert.equal(v.run_attempted,true);

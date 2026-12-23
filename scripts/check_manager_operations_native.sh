@@ -184,6 +184,11 @@ if $browser_mode; then
     chmod -R a+rX "$stage/web" "$stage/code" "$stage/playwright-browsers"
     sudo install -d -m 0700 -o 24002 -g 24002 "$stage/web-private" "$stage/intent-state"
     sudo install -d -m 0700 -o 24004 -g 24004 "$stage/browser-private"
+    # Separate offline comparator, pinned Core/Manager sources, redacted output only.
+    sudo cat "$stage/console-config.json" | "$python" "$root/scripts/check_manager_operator_evidence.py" "$core" "$owner" > "$stage/operator-evidence.json"
+    sudo install -m 0600 -o 24002 -g 24002 "$stage/operator-evidence.json" "$stage/intent-state/operator-evidence-fixture.json"
+    rm "$stage/operator-evidence.json"
+    role rgd-browser-ci test ! -r "$stage/intent-state/operator-evidence-fixture.json"
     "$python" -c 'import secrets;print(secrets.token_hex(32))' > "$stage/session-token"
     sudo install -m 0600 -o 24002 -g 24002 "$stage/session-token" "$stage/web-private/token"
     sudo install -m 0600 -o 24004 -g 24004 "$stage/session-token" "$stage/browser-private/token"
@@ -197,7 +202,7 @@ if $browser_mode; then
     sudo -u rgd-console-ci env -i HOME=/tmp LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin \
         CI=true GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
         HOSTNAME=127.0.0.1 PORT="$web_port" CONSOLE_MANAGER_ORIGIN="http://127.0.0.1:$web_port" \
-        CONSOLE_MANAGER_BRIDGE=operation-lab-v1 CONSOLE_INSTALL_WORKSPACE=ci-isolated-v1 \
+        CONSOLE_MANAGER_BRIDGE=operation-lab-v1 CONSOLE_INSTALL_WORKSPACE=ci-isolated-v1 CONSOLE_OPERATOR_EVIDENCE=ci-synthetic-v1 \
         CONSOLE_INSTALL_CLI="$stage/code/console/services/manager-operations-client/workspace-cli.mjs" \
         CONSOLE_INSTALL_CONFIG="$stage/console-config.json" CONSOLE_INSTALL_STATE="$stage/intent-state" \
         bash -ec 'export CONSOLE_INSTALL_LAB_TOKEN="$(cat "$1/token")"; echo $$ > "$1/pid"; cd "$2"; exec "$3" server.js' sh "$stage/web-private" "$stage/web" "$node" > "$stage/web.log" 2>&1 &

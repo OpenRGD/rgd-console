@@ -304,7 +304,7 @@ with j._coordinator(),writer_lock(root):
         assert receipt is not None and submit is not None and submit==execution
         life=Lifecycle(j).status("org.openrgd.calibration","0.2.0",probe=False)
         assert life["installation"]==("ready" if mode=="build" else "source_only") and life["integrity"]=="verified_local"
-        assert bool(receipt["binary_sha256"])==(mode=="build")
+        assert bool(__import__("json").loads(receipt)["binary_sha256"])==(mode=="build")
         assert life["activation"]=="disabled" and life["execution"]=="unknown" and life["health"]=="unknown"
         assert not life["actuation_enabled"]
     else:

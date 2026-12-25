@@ -1,0 +1,28 @@
+name: CONSOLE-RC-0.5A source and host-readiness guards
+on:
+  pull_request:
+    paths:
+      - 'release/console-rc-0.5a.json'
+      - 'scripts/rc05_preflight.py'
+      - 'scripts/test_rc05_preflight.py'
+      - 'docs/CONSOLE-RC-0.5A.md'
+      - '.github/workflows/rc-05a-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Negative readiness fixtures
+        run: python3 -B scripts/test_rc05_preflight.py -v
+      - name: Exact source and effective isolated Compose (no daemon queries or start)
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -B scripts/rc05_preflight.py --expected-head "$EXPECTED_HEAD" --source-only

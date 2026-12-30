@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.VISUAL_PLAYWRIGHT_MODULE);
 const base='http://127.0.0.1:8188';
+assert.equal(process.env.CI,'true','mutating synthetic browser regression is CI-only');
 const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
 try{
  const context=await browser.newContext({viewport:{width:1360,height:900}});
@@ -200,7 +201,7 @@ try{
  assert.equal(await cal.count(),0);assert.equal(inspections.length,2,'only the two intercepted explicit synthetic inspections');
  assert.equal(uploads.length,0,'navigation never imports a robot again');
  // Reuse the existing lab smoke fixture generator; actual import and registration via UI.
- await page.getByRole('link',{name:'Onboarding',exact:true}).click();await page.waitForURL('**/onboarding');
+ await page.getByRole('navigation',{name:'Navigazione Console'}).getByRole('link',{name:'Onboarding',exact:true}).click();await page.waitForURL('**/onboarding');
  const addRobot=page.getByTestId('add-robot-submit');
  await addRobot.waitFor();
  const zip=execFileSync('python3',['-B','-c','from scripts.rc_lab_smoke import fixture; import sys; sys.stdout.buffer.write(fixture("ux-first-run",False))']);

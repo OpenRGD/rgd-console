@@ -14,6 +14,11 @@ on:
       - 'apps/web/src/lib/body-kinematics.ts'
       - 'scripts/check_body_reference.mjs'
       - 'scripts/prepare_body_reference_fixture.py'
+      - 'scripts/review_registered_model.py'
+      - 'scripts/check_foundation_review.mjs'
+      - 'scripts/check_foundation_recovery.py'
+      - 'apps/web/src/lib/foundation-review.ts'
+      - 'apps/web/src/components/foundation-review.tsx'
       - '.github/workflows/model-metadata-interop.yml'
   push:
     branches: [main]
@@ -28,6 +33,11 @@ on:
       - 'apps/web/src/lib/body-kinematics.ts'
       - 'scripts/check_body_reference.mjs'
       - 'scripts/prepare_body_reference_fixture.py'
+      - 'scripts/review_registered_model.py'
+      - 'scripts/check_foundation_review.mjs'
+      - 'scripts/check_foundation_recovery.py'
+      - 'apps/web/src/lib/foundation-review.ts'
+      - 'apps/web/src/components/foundation-review.tsx'
       - '.github/workflows/model-metadata-interop.yml'
   workflow_dispatch:
 permissions:
@@ -87,3 +97,19 @@ jobs:
           export CONSOLE_BODY_FIXTURE_JSON="$PWD/_interop/external-fixture/model.json"
           cargo test --manifest-path services/api/Cargo.toml model_import::tests::export_nominal_body_fixture -- --ignored --exact
           node --experimental-strip-types scripts/check_body_reference.mjs "$CONSOLE_BODY_FIXTURE_JSON" _interop/external-fixture/expected.json --require-complete
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/openrgd
+          ref: 6eab1ded1f336e7e4b881f933f30db6143df0f4b
+          path: _interop/foundation
+          persist-credentials: false
+          sparse-checkout: |
+            contracts/foundation-consistency/nominal-view/v0.1.0
+            contracts/source-assessment/v0.1.0
+            tests
+      - name: Review the existing Rust exports with the detached Core candidate
+        run: |
+          test "$(git -C _interop/foundation rev-parse HEAD)" = 6eab1ded1f336e7e4b881f933f30db6143df0f4b
+          python3 -m pip install ./_interop/core pytest==9.2.0
+          PYTHONPATH="$PWD/_interop/foundation/tests" python3 -m pytest -q scripts/check_foundation_recovery.py
+          node --experimental-strip-types scripts/check_foundation_review.mjs _interop/foundation _interop

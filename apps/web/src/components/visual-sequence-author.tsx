@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import {useDraftBaseline,useReportDraftDirty} from '@/hooks/use-draft-state';
 import type {ChangeEvent} from 'react';
 import {BookOpen,ChevronDown,ChevronUp,Copy,Download,Gamepad2,Play,Plus,Trash2,Upload} from 'lucide-react';
 import {checkSimulationLab,labAllowed,simulateSequence,type SimulationRun} from '@/lib/visual-simulation-client';
@@ -27,8 +28,10 @@ function SampleSelect({label,value,onChange,first}:{label:string;value:SampleMod
   <option value="sample">Nuovo campione sintetico</option><option value="repeat" disabled={first}>Ripeti il precedente (stesso timestamp)</option><option value="missing">Assente</option>
  </select></label>;
 }
-export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visible,galleryAction}:{robotId:string;onSimulation:(run:SimulationRun|null)=>void;onShowTimeline:()=>void;visible:boolean;galleryAction:GalleryAction|null}){
+export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visible,galleryAction,onDirtyChange}:{robotId:string;onSimulation:(run:SimulationRun|null)=>void;onShowTimeline:()=>void;visible:boolean;galleryAction:GalleryAction|null;onDirtyChange?:(dirty:boolean)=>void}){
  const [draft,setDraft]=useState(()=>lessonDraft(robotId,'hello'));
+ const {dirty,markClean}=useDraftBaseline(draft);
+ useReportDraftDirty(dirty,onDirtyChange);
  const [selected,setSelected]=useState<LessonId|null>('hello');
  const [advanced,setAdvanced]=useState(false);
  const [rowIndex,setRowIndex]=useState(0);
@@ -89,11 +92,12 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visibl
   changed();setRowIndex(Math.min(i,draft.rows.length-2));setDraft(d=>({...d,rows:d.rows.filter((_,j)=>j!==i).map((r,j)=>j===0?{...r,delay_ms:0}:r)}));
  }
  function loadLesson(id:LessonId|null){
-  changed();setSelected(id);setDraft(id===null?newDraft(robotId):lessonDraft(robotId,id));setDraftEdited(false);setRowIndex(0);
+  const next=id===null?newDraft(robotId):lessonDraft(robotId,id);
+  changed();setSelected(id);setDraft(next);markClean(next);setDraftEdited(false);setRowIndex(0);
   setAdvanced(id==='interrupt'||id==='stale');
  }
  function choose(id:LessonId|null){
-  if(!window.confirm('Sostituire la bozza in memoria? Usa Salva bozza per conservare il lavoro.'))return;
+  if(dirty&&!window.confirm('Sostituire la sequenza non salvata?'))return;
   loadLesson(id);
  }
  useEffect(()=>{
@@ -113,18 +117,18 @@ export function VisualSequenceAuthor({robotId,onSimulation,onShowTimeline,visibl
   changed();setDraft(d=>stateOnlyDraft(d,basePhase));setMessage('Tutti i passaggi hanno ora lo stesso stato base. Premi Simula per verificare.');
  }
  function save(){
-  try{download('director-sequence.draft.json',validateDraft(draft,robotId));setMessage('Bozza salvata come file modificabile.');setError('');}
+  try{download('director-sequence.draft.json',validateDraft(draft,robotId));markClean(draft);setMessage('Download della bozza avviato.');setError('');}
   catch(e){setError(e instanceof Error?e.message:'Bozza non valida.');}
  }
  async function load(event:ChangeEvent<HTMLInputElement>){
   const file=event.target.files?.[0];event.target.value='';if(!file)return;
-  if(!window.confirm('Aprire una bozza e sostituire quella corrente?'))return;
+  if(dirty&&!window.confirm('Sostituire la sequenza non salvata?'))return;
   invalidateRun();const token=++revision.current;setLoading(true);setError('');setMessage('');
   try{
    if(file.size<1||file.size>MAX_INPUT_BYTES)throw new Error('size');
    const parsed=readDraft(await file.text(),robotId);
    if(token!==revision.current)return;
-   setDraft(parsed);setSelected(null);setDraftEdited(false);setRowIndex(0);setAdvanced(true);setExported(false);setMessage('Bozza caricata. Nessun dispositivo collegato.');
+   setDraft(parsed);markClean(parsed);setSelected(null);setDraftEdited(false);setRowIndex(0);setAdvanced(true);setExported(false);setMessage('Bozza caricata. Nessun dispositivo collegato.');
   }catch{if(token===revision.current)setError('Bozza rifiutata: seleziona un file .draft.json valido per il profilo '+robotId+'.');}
   finally{if(token===revision.current)setLoading(false);}
  }

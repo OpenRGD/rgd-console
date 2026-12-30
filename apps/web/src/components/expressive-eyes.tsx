@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import {useDraftBaseline,useReportDraftDirty} from '@/hooks/use-draft-state';
 import type { CSSProperties } from 'react';
 import { BrainCircuit, CheckCircle2, Download, Eye, Plus, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react';
 import './expressive-eyes.css';
@@ -52,17 +53,21 @@ function RangeControl({ label, value, min, max, step, onChange }: {
   </label>;
 }
 
-export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRobotId, selectedSceneExpression, storageScope }: {
+export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRobotId, selectedSceneExpression, storageScope, onDirtyChange }: {
   stageInScene?: (expression: EyeExpression) => void;
   currentSceneLabel?: string;
   targetRobotId: string;
   selectedSceneExpression?: EyeExpression;
   storageScope?: string;
+  onDirtyChange?: (dirty:boolean)=>void;
 }) {
   const storageKey=storageScope===undefined?SAVE_KEY+'.'+targetRobotId:SAVE_KEY+'.workspace.v1.'+storageScope;
   const [current, setCurrent] = useState<EyeExpression>(DEMO_EXPRESSION);
   const [proposalRobotId, setProposalRobotId] = useState<string | null>(targetRobotId);
   const [proposalJson, setProposalJson] = useState(JSON.stringify({ ...DEMO_PROPOSAL, robot_id: targetRobotId }, null, 2));
+  const {dirty:expressionDirty,markClean:markExpressionClean}=useDraftBaseline(current);
+  const {dirty:proposalDirty,markClean:markProposalClean}=useDraftBaseline(proposalJson);
+  useReportDraftDirty(expressionDirty||proposalDirty,onDirtyChange);
   const [previewSource, setPreviewSource] = useState('Esempio sintetico · nessun Cognitive System collegato');
   const [saved, setSaved] = useState<EyeExpression[]>([]);
   const [message, setMessage] = useState('I due schermi sono esclusivamente una simulazione.');
@@ -103,9 +108,11 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
     }}));
   }
   function reset() {
-    setCurrent(DEMO_EXPRESSION);
+    if((expressionDirty||proposalDirty)&&!window.confirm('Ripristinare le modifiche non salvate degli occhi?'))return;
+    setCurrent(DEMO_EXPRESSION);markExpressionClean(DEMO_EXPRESSION);
     setProposalRobotId(targetRobotId);
-    setProposalJson(JSON.stringify({ ...DEMO_PROPOSAL, robot_id: targetRobotId }, null, 2));
+    const next=JSON.stringify({ ...DEMO_PROPOSAL, robot_id: targetRobotId }, null, 2);
+    setProposalJson(next);markProposalClean(next);
     setPreviewSource('Esempio sintetico · nessun Cognitive System collegato');
     setMessage('Anteprima ripristinata: nessun effetto sul robot.');
   }
@@ -125,8 +132,8 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
   }
   function loadExpressionFromScene() {
     if (!selectedSceneExpression || !validExpression(selectedSceneExpression)) return;
-    if (!window.confirm('Caricare la ricetta della scena corrente nell’editor? Eventuali modifiche non salvate in questa anteprima saranno perse.')) return;
-    setCurrent(selectedSceneExpression);
+    if (expressionDirty&&!window.confirm('Sostituire l’espressione non salvata?')) return;
+    setCurrent(selectedSceneExpression);markExpressionClean(selectedSceneExpression);
     setProposalRobotId(selectedSceneExpression.origin === 'cognitive_proposal' ? targetRobotId : null);
     setPreviewSource('Catalogo scene locale · ' + targetRobotId);
     setMessage('Ricetta caricata nell’editor; il profilo della scena non cambia finché non premi Associa alla scena.');
@@ -147,8 +154,8 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
     const items = [current, ...saved.filter(item => item.expression_id !== current.expression_id)].slice(0, 24);
     try {
       localStorage.setItem(storageKey, JSON.stringify(items));
-      setSaved(items);
-      setMessage('Bozza salvata SOLO in questo browser. La pubblicazione nel catalogo del robot resta separata.');
+      setSaved(items);markExpressionClean(current);
+      setMessage('Bozza salvata in questo browser.');
     } catch { setMessage('Memorizzazione locale non disponibile. Nessun dispositivo è stato modificato.'); }
   }
   function exportExpression() {
@@ -160,7 +167,8 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
     link.download = 'openrgd-expression-' + current.expression_id + '.preview.json';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage('Definizione esportata per revisione; non distribuita.');
+    markExpressionClean(current);
+    setMessage('Download della definizione avviato.');
   }
 
   const isValid = validExpression(current);
@@ -276,7 +284,7 @@ export function ExpressiveEyesStudio({ stageInScene, currentSceneLabel, targetRo
         <div className="rounded-xl border border-line p-4">
           <div className="mb-3 text-xs font-semibold">Catalogo bozze del browser ({saved.length}/24)</div>
           {saved.length === 0 ? <p className="text-[11px] text-muted">Nessuna espressione salvata. Le proposte cognitive non vengono archiviate automaticamente.</p> :
-            <div className="space-y-2">{saved.map(item => <button type="button" key={item.expression_id} onClick={() => { setCurrent(item); setProposalRobotId(targetRobotId); setPreviewSource('Catalogo bozze locale · ' + targetRobotId); }}
+            <div className="space-y-2">{saved.map(item => <button type="button" key={item.expression_id} onClick={() => { if(expressionDirty&&!window.confirm('Sostituire l’espressione non salvata?'))return; setCurrent(item); markExpressionClean(item); setProposalRobotId(targetRobotId); setPreviewSource('Catalogo bozze locale · ' + targetRobotId); }}
               className="flex w-full items-center justify-between rounded-lg border border-line p-2.5 text-left text-xs hover:border-mint/30">
               <span>{item.label}<span className="mt-1 block font-mono text-[10px] text-muted">{item.expression_id}</span></span>
               <span className="text-[10px] text-muted">{item.origin === 'operator' ? 'OPERATORE' : 'PROPOSTA'}</span>

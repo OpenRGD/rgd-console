@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {useDraftBaseline,useReportDraftDirty} from '@/hooks/use-draft-state';
 import type { CSSProperties, ChangeEvent, KeyboardEvent, ReactNode } from 'react';
 import {
   ArrowLeft, CircleDot, Download, Lightbulb, Plus, RotateCcw,
@@ -95,14 +96,9 @@ export function VisualEffectsStudio() {
 }
 
 /** Integrated editor receives a resolved local scope from the shared Console shell. */
-export function NativeVisualStudio({binding}:{binding:NativeVisualBinding}) {
-  const ready=binding.status==='ready';
-  useEffect(()=>{
-    if(!ready)return;
-    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
-    window.addEventListener('beforeunload',warn);
-    return ()=>window.removeEventListener('beforeunload',warn);
-  },[ready]);
+export function NativeVisualStudio({binding,onDirtyChange}:{binding:NativeVisualBinding;onDirtyChange?:(scopeKey:string,dirty:boolean)=>void}) {
+  const key=binding.status==='ready'?binding.scopeKey:null;
+  const report=useCallback((dirty:boolean)=>{if(key)onDirtyChange?.(key,dirty);},[key,onDirtyChange]);
   if(binding.status!=='ready'){
     const message={
       'no-selection':'Seleziona un robot nel Workspace. Non viene creato un profilo sostitutivo.',
@@ -118,11 +114,11 @@ export function NativeVisualStudio({binding}:{binding:NativeVisualBinding}) {
       <p className="mt-1">Non è una configurazione installata. Il motore interattivo resta nel laboratorio locale dedicato; qui sono disponibili editor, demo, import ed export. Nessun dato live viene inviato al Director.</p>
       <p className="mt-1">Esporta le bozze prima di cambiare robot o pagina. I file Visual sono distinti dal modello RGD; l’import controlla il robot dichiarato, non certifica la revisione del modello. Le ricette salvate esplicitamente nel browser sono separate per istanza e digest del modello.</p>
     </div>
-    <StudioWorkspace key={binding.scopeKey} robotId={binding.robotId} native storageScope={binding.storageScope}/>
+    <StudioWorkspace key={binding.scopeKey} robotId={binding.robotId} native storageScope={binding.storageScope} onDirtyChange={report}/>
   </section>;
 }
 
-function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;native?:boolean;storageScope?:string}) {
+function StudioWorkspace({robotId,native=false,storageScope,onDirtyChange}:{robotId:string;native?:boolean;storageScope?:string;onDirtyChange?:(dirty:boolean)=>void}) {
   const [simulation,setSimulation]=useState<SimulationRun|null>(null);
   const [tab,setTab]=useState<WorkspaceTab>('lab');
   const [labTab,setLabTab]=useState<LabTab>('edit');
@@ -143,7 +139,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
   function showLabResult(){selectLabTab('result');}
   function showLabEditor(){selectLabTab('edit');}
   function useGalleryAction(action:GalleryAction){
-    if(action.kind==='lesson'&&!window.confirm('Aprire una missione e sostituire la bozza corrente? Esporta prima il lavoro che vuoi conservare.'))return;
+    if(action.kind==='lesson'&&sequenceDirty&&!window.confirm('Sostituire la sequenza non salvata?'))return;
     setGalleryAction(action);showLabEditor();
   }
   // A draft change or new simulation request invalidates every previous trace,
@@ -156,6 +152,17 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
     else showLabResult();
   }
   const [profile,setProfile]=useState<StudioProfile>(()=>createEmptyDraft(robotId));
+  const {dirty:profileDirty,markClean:markProfileClean}=useDraftBaseline(profile);
+  const [sequenceDirty,setSequenceDirty]=useState(false);
+  const [eyesDirty,setEyesDirty]=useState(false);
+  const dirty=profileDirty||sequenceDirty||eyesDirty;
+  useReportDraftDirty(dirty,onDirtyChange);
+  useEffect(()=>{
+    if(!native||!dirty)return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[native,dirty]);
   const [ruleIndex,setRuleIndex]=useState(0);
   const [overrideScene,setOverrideScene]=useState<string|null>(null);
   const importFileRef=useRef<HTMLInputElement>(null);
@@ -283,9 +290,9 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
   }
 
   function reset(){
-    if(!window.confirm('Ripristinare soltanto la bozza in memoria? Esporta prima eventuali modifiche.'))return;
+    if(profileDirty&&!window.confirm('Ripristinare il profilo non salvato?'))return;
     revision.current+=1;
-    setProfile(createEmptyDraft(robotId));setRuleIndex(0);setOverrideScene(null);
+    const next=createEmptyDraft(robotId);setProfile(next);markProfileClean(next);setRuleIndex(0);setOverrideScene(null);
     setMessage('Bozza sintetica ripristinata. Nessun archivio esistente è stato cancellato.');
   }
 
@@ -304,9 +311,8 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
       if (!validCompleteDraft(parsed) || parsed.robot_id !== profile.robot_id) {
         setMessage('Import rifiutato: contratto non valido o profilo destinato a un altro robot.'); return;
       }
-      if (!window.confirm('Sostituire la bozza locale di ' + profile.robot_id +
-        ' con il file selezionato? Esporta prima eventuali modifiche. Non si modifica il robot.')) return;
-      setProfile(parsed);
+      if (profileDirty&&!window.confirm('Sostituire il profilo non salvato?')) return;
+      setProfile(parsed);markProfileClean(parsed);
       setRuleIndex(0);
       setOverrideScene(null);
       setMessage('Profilo JSON importato nella bozza di ' + profile.robot_id + '. Nessuna modifica a servizi o dispositivi.');
@@ -327,7 +333,8 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
     link.download = 'openrgd-visual-studio-' + profile.robot_id + '.preview.json';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage('Bozza JSON esportata. Non è stata applicata al robot.');
+    markProfileClean(profile);
+    setMessage('Download del profilo avviato.');
   }
 
   const shadow = face && face.brightness>0 ? '0 0 33px ' + sceneColor(face) + '66' : 'none';
@@ -356,7 +363,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
         <StudioTabs prefix="studio" label="Sezioni Visual Studio" items={WORKSPACE_TABS} value={tab} onChange={selectTab}/>
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 pt-3 text-xs text-muted">
           <p>{WORKSPACE_TABS.find(item=>item.id===tab)?.description}</p>
-          <span>Profilo: <strong className="font-mono text-slate-200">{robotId}</strong> · bozze in memoria</span>
+          <span data-testid="visual-draft-state" data-dirty={dirty?'true':'false'}>{dirty?'Modifiche non salvate':'Nessuna modifica non salvata'}</span>
         </div>
       </div>
 
@@ -366,7 +373,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
         </div>
         <StudioPanel prefix="lab" id="edit" active={labTab==='edit'}>
           <VisualSequenceAuthor key={profile.robot_id} robotId={profile.robot_id} onSimulation={updateSimulation} onShowTimeline={showLabResult}
-            visible={tab==='lab'&&labTab==='edit'} galleryAction={galleryAction}/>
+            visible={tab==='lab'&&labTab==='edit'} galleryAction={galleryAction} onDirtyChange={setSequenceDirty}/>
         </StudioPanel>
         <StudioPanel prefix="lab" id="result" active={labTab==='result'}>
           <VisualDirectorTimeline key={profile.robot_id+':'+traceRevision} robotId={profile.robot_id}
@@ -553,7 +560,7 @@ function StudioWorkspace({robotId,native=false,storageScope}:{robotId:string;nat
           <button type="button" className="rounded-lg border border-line px-3 py-2 text-mint" onClick={()=>selectTab('scenes')}>Cambia scena e regole →</button>
         </div>
         <ExpressiveEyesStudio key={profile.robot_id} targetRobotId={profile.robot_id} stageInScene={stageExpressionInScene}
-          selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene} storageScope={storageScope}/>
+          selectedSceneExpression={activeEyeExpression} currentSceneLabel={activeScene} storageScope={storageScope} onDirtyChange={setEyesDirty}/>
       </StudioPanel>
       <StudioPanel prefix="studio" id="catalog" active={tab==='catalog'}>
         <ExpressionCatalogManager key={profile.robot_id} robotId={profile.robot_id}/>

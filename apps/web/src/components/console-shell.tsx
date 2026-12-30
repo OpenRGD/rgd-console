@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { CONSOLE_DEVELOPMENT_VERSION } from '@/lib/console-version';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { nativeVisualBinding } from '@/lib/native-visual-workspace';
 import { nativeCalibrationBinding } from '@/lib/native-calibration-workspace';
@@ -73,7 +73,11 @@ export function ConsoleShell({ section }: { section: SectionId }) {
   const { robots, selectedRobot, selectRobot, refreshRobots, snapshot, history, events, modules, status, streamStatus, apiError, selectionError, selectedModel, modelStatus, workspaceScope } = useConsole();
   const visualBinding=useMemo(()=>nativeVisualBinding(selectedRobot,selectedModel,modelStatus,workspaceScope),[selectedRobot,selectedModel,modelStatus,workspaceScope]);
   const calibrationBinding=useMemo(()=>nativeCalibrationBinding(selectedRobot,selectedModel,modelStatus,workspaceScope),[selectedRobot,selectedModel,modelStatus,workspaceScope]);
-  const canLeave=()=>section!=='visual-effects'||visualBinding.status!=='ready'||window.confirm('Cambiare robot o uscire da Visual Studio? Esporta prima le bozze in memoria. Nessun dispositivo sarà modificato.');
+  const dirtyScopes=useRef(new Set<string>());
+  const reportVisualDirty=useCallback((key:string,dirty:boolean)=>{
+    if(dirty)dirtyScopes.current.add(key);else dirtyScopes.current.delete(key);
+  },[]);
+  const canLeave=()=>section!=='visual-effects'||visualBinding.status!=='ready'||!dirtyScopes.current.has(visualBinding.scopeKey)||window.confirm('Hai modifiche non salvate in Visual Studio. Vuoi uscire?');
   const data: ConsoleData | null = selectedRobot ? { robots, robot: selectedRobot, snapshot, history, events, modules, status, streamStatus } : null;
   return <div className="min-h-screen bg-canvas">
     <a className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-mint focus:p-2 focus:text-black" href="#main-content">Vai al contenuto</a>
@@ -98,7 +102,7 @@ export function ConsoleShell({ section }: { section: SectionId }) {
         <div data-testid="workspace-context" data-robot-id={selectedRobot?.id??''} data-model-id={selectedModel?.model_id??''} data-source-sha256={selectedModel?.source_sha256??''} data-model-status={modelStatus} className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-4 py-2 text-xs text-muted"><span className="eyebrow">Robot Workspace</span><span className="text-slate-200">{selectedRobot?.name??'Nessuna istanza selezionata'}</span><span>· {selectedModel?selectedModel.name:modelStatus==='loading'?'Caricamento modello…':modelStatus==='unavailable'?'Modello non disponibile':'Nessun RGD associato'}</span>{selectedModel&&<span title={selectedModel.source_sha256} className="mono">{selectedModel.model_id}</span>}<span>· contesto locale, non identità verificata</span></div>
         {section === 'onboarding'
           ? <OnboardingWizard selectedRobot={selectedRobot} selectedModel={selectedModel} workspaceScope={workspaceScope} onCreated={async id => { await refreshRobots(id); }} />
-          : section === 'modules' ? <Modules modules={modules} /> : section === 'visual-effects' ? <NativeVisualStudio binding={visualBinding}/> : section === 'calibration' ? <NativeCalibrationStudio binding={calibrationBinding}/> : data ? <RenderSection key={workspaceScope??'none'} section={section} data={data} /> : <div className="panel"><EmptyState title={robots.length?'Nessun robot selezionato':'Registro dei robot non disponibile'} message={robots.length?'Seleziona un robot dal registro. Nessun dato viene associato automaticamente.':'La Console non sostituisce i dati mancanti con un robot fittizio. Avvia il backend Rust e verifica la configurazione del gateway.'} icon={<RadioTower size={21} />} /></div>}
+          : section === 'modules' ? <Modules modules={modules} /> : section === 'visual-effects' ? <NativeVisualStudio binding={visualBinding} onDirtyChange={reportVisualDirty}/> : section === 'calibration' ? <NativeCalibrationStudio binding={calibrationBinding}/> : data ? <RenderSection key={workspaceScope??'none'} section={section} data={data} /> : <div className="panel"><EmptyState title={robots.length?'Nessun robot selezionato':'Registro dei robot non disponibile'} message={robots.length?'Seleziona un robot dal registro. Nessun dato viene associato automaticamente.':'La Console non sostituisce i dati mancanti con un robot fittizio. Avvia il backend Rust e verifica la configurazione del gateway.'} icon={<RadioTower size={21} />} /></div>}
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[11px] text-muted"><span>OpenRGD Console · Diagnostics are not canonical Chronons</span><span className="font-mono">API {status?.api_version ?? 'not connected'} / CONTROL DISABLED</span></footer>
       </main>
     </div>

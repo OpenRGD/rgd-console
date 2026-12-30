@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.VISUAL_PLAYWRIGHT_MODULE);
 const base='http://127.0.0.1:8188';
@@ -198,6 +199,30 @@ try{
  await page.goto(base+'/calibration?robot=missing-fixture');await page.getByRole('alert').filter({hasText:'Robot richiesto non presente'}).waitFor();
  assert.equal(await cal.count(),0);assert.equal(inspections.length,2,'only the two intercepted explicit synthetic inspections');
  assert.equal(uploads.length,0,'navigation never imports a robot again');
+ // Reuse the existing lab smoke fixture generator; actual import and registration via UI.
+ await page.getByRole('link',{name:'Onboarding',exact:true}).click();await page.waitForURL('**/onboarding');
+ const addRobot=page.getByTestId('add-robot-submit');
+ await addRobot.waitFor();
+ const zip=execFileSync('python3',['-B','-c','from scripts.rc_lab_smoke import fixture; import sys; sys.stdout.buffer.write(fixture("ux-first-run",False))']);
+ const beforeAdd=(await (await api.get(base+'/api/v1/robots')).json()).length;
+ await page.getByLabel('Seleziona pacchetto RGD',{exact:true}).setInputFiles({name:'first-user.zip',mimeType:'application/zip',buffer:zip});
+ assert.equal(uploads.length,0,'choosing a file only stages it');
+ await page.getByLabel('Nome del robot',{exact:true}).fill('First user uploaded robot');
+ await addRobot.click();
+ await page.waitForFunction(()=>document.querySelector('[data-testid="workspace-context"]')?.textContent?.includes('First user uploaded robot'));
+ await page.getByTestId('onboarding-model-summary').waitFor();
+ const afterAdd=await (await api.get(base+'/api/v1/robots')).json();
+ assert.equal(afterAdd.length,beforeAdd+1);assert.equal(uploads.length,1);
+ const added=afterAdd.find(r=>r.name==='First user uploaded robot');assert.ok(added?.rgd_model_id);
+ await page.getByRole('button',{name:'Indietro',exact:true}).click();
+ await page.getByLabel('Oppure usa un modello esistente').selectOption(added.rgd_model_id);
+ await page.getByLabel('Nome del robot',{exact:true}).fill('First user reused model');
+ await addRobot.click();
+ await page.waitForFunction(()=>document.querySelector('[data-testid="workspace-context"]')?.textContent?.includes('First user reused model'));
+ const reused=await (await api.get(base+'/api/v1/robots')).json();
+ assert.equal(reused.length,beforeAdd+2);assert.equal(reused.find(r=>r.name==='First user reused model').rgd_model_id,added.rgd_model_id);
+ assert.equal(uploads.length,1,'reusing an existing model never uploads it');
+ console.log('PASS first-user staged upload, one explicit add and existing model reuse');
  console.log('PASS native CAL: actual unavailable software, shared model/socket, explicit version, manager separation, synthetic cached/fresh-report scope, explicit versioned POST and late-response refusal, missing model and unknown robot, no automatic inspection');
  console.log('PASS native Visual: same Workspace model/WS, cancel switch, same-model distinct editor, cross-robot file refusal, model-less and unknown selection');
  console.log('PASS Workspace: shared model + stream, distinct same-model instances, explicit invalid selection, reload/back/forward, missing model, delayed/wrong model, no reimport');

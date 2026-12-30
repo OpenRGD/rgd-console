@@ -136,7 +136,7 @@ export function OnboardingWizard({ robots, selectedRobot, selectedModel:model, w
   useLayoutEffect(()=>{
     generation.current+=1;
     scopeRef.current={scope:workspaceScope,robotId};
-    setDetails(null);setComponentId('');setEndpointHint('');
+    setDetails(null);setComponentId('');setEndpointHint('');setError(null);setNotice(null);
     if(openAfterCreate.current&&robotId===openAfterCreate.current){
       openAfterCreate.current=null;setStep(2);
     }else if(!robotId)setStep(old=>old>=2?1:old);
@@ -157,6 +157,7 @@ export function OnboardingWizard({ robots, selectedRobot, selectedModel:model, w
   const chooseFile=(file:File|undefined)=>{
     if(!file||busy)return;
     setError(null);setNotice(null);
+    setPendingFile(null);setModelId('');setRobotName('');
     if(!/\.(zip|rgd)$/i.test(file.name)){setError('Seleziona un archivio RGD (.zip o .rgd).');return;}
     if(file.size===0||file.size>8*1024*1024){setError('Il file deve essere tra 1 byte e 8 MiB.');return;}
     setPendingFile(file);setModelId('');setRobotName(suggestedRobotName({name:'',source_file:file.name}));
@@ -279,6 +280,7 @@ export function OnboardingWizard({ robots, selectedRobot, selectedModel:model, w
         {chosenModel&&!pendingFile&&<p className="text-xs text-amber">Integrità canonica non verificata{chosenModel.geometry_state==='no_joint_topology'?' · geometria non interpretata':''}</p>}
         <label className="block text-xs text-slate-300" htmlFor="robot_name">Nome del robot</label>
         <input id="robot_name" maxLength={80} disabled={busy||uncertain} value={robotName} onChange={e=>setRobotName(e.target.value)} placeholder="Es. Robot laboratorio 01" className="w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white"/>
+        {uncertain&&<p role="status" className="text-xs text-amber">Registrazione da verificare. Controlla l’elenco prima di riprovare.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <button data-testid="add-robot-submit" type="button" onClick={()=>void submitRobot(true)} disabled={busy||uncertain||(!pendingFile&&!chosenModel)||!robotName.trim()} className="inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#081817] disabled:opacity-40"><Plus size={16}/>{busy?'Operazione in corso…':'Aggiungi robot'}</button>
           {pendingFile&&<button type="button" disabled={busy||uncertain} onClick={()=>void submitRobot(false)} className="text-xs text-mint disabled:opacity-40">Importa solo modello</button>}

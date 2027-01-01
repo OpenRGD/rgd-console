@@ -1,0 +1,83 @@
+{
+  "format_version": 1,
+  "candidate": "CONSOLE-RC-0.5A",
+  "status": "source_candidate_not_a_release",
+  "source": {
+    "commit": "23cea43ddbac0686d1e207b762e8216fd92c4293",
+    "tree": "e4e6038251c84f929ec5bd7c3476532bf0c7d599",
+    "approved_additions": [
+      ".github/workflows/rc-05a-readiness.yml",
+      "docs/CONSOLE-RC-0.5A.md",
+      "release/console-rc-0.5a.json",
+      "scripts/rc05_preflight.py",
+      "scripts/test_rc05_preflight.py"
+    ]
+  },
+  "stable": {
+    "tag": "v0.4.3",
+    "commit": "a0ef857cf425c1bb14ad8f62acec21f8c1324866",
+    "api_package_version": "0.4.3",
+    "development_ui": "v0.5-dev"
+  },
+  "consolidation": {
+    "pr": 40,
+    "head": "754872b9d40e1d0196b2a5a689ada2ebbb4ec394",
+    "acceptance": "https://github.com/OpenRGD/rgd-console/issues/19#issuecomment-8062773479",
+    "workflows": {
+      "foundation": 51550192039,
+      "manager_operations": 51550191949,
+      "manager_transport": 51550191944,
+      "manager_consumer": 51550191885,
+      "director": 51550191904,
+      "evolution": 51550191883,
+      "visual_assets": 51550191810,
+      "bhl_cad": 51550191844
+    },
+    "workflow_count": 8,
+    "job_count": 16,
+    "node_contracts": 124,
+    "rust_executed": 54,
+    "rust_fixture_ignored": 2
+  },
+  "frozen_inputs": {
+    "compose.rc-lab.yml": "e0cd291264017e1d01e591a4642c3dd6d14ba0f4",
+    "scripts/rc-lab.sh": "82da36de49338f99b422454a87e8aaeda74f3c16",
+    "scripts/rc_lab_smoke.py": "9f438bc55243b7fbfef8f957530c7f401b9f41fe",
+    "deploy/rc-lab/Caddyfile": "819af2847a36b56e13757340c98453f410d64abf",
+    "docker-compose.yml": "3a1b2cfd4b9a92b8cf0b9ba3e0637dda32d14323",
+    "release/consumer-contracts.v0.1.json": "02774763d36c9caaa5e279d2de2ca37d22ac99b3",
+    "release/periph-consumer-pin.json": "c466fd694818e2ad6e01f2d1f7441e972ff4854c",
+    "release/bhl-v1-visual-source.json": "a2663397caae5cbdb6cff56072ce3a9ca0ac70c2",
+    "release/visual-rhythm-research-pin.json": "a57eb25a80a8f4d4a1b3a0004282ff919b96fece"
+  },
+  "owner_pins": {
+    "manager_read": "ec27868ce1143d1398aa807586ba26e11cc67ec8",
+    "manager_operations": "6c36aa8b197bf74ae7a19a0de6faedff571a120b",
+    "core_operations": "f658019b4c2a31b56303629ac1ae46762e68553c",
+    "periph_offline": "a36c2d7c42b0bb3f4b2e4c78b42b999be0fac6cd",
+    "registry_legacy": "0268b3748042d04fd3561553616388368881e04a",
+    "calibration": "81700401e2fa6d370a86b6c1f5a48802bc5f1fc7"
+  },
+  "lab": {
+    "project": "openrgd-console-rc-lab",
+    "url": "http://127.0.0.1:8188",
+    "gateway_marker": "console-025a",
+    "stable_port": 8088,
+    "profile": "synthetic_non_actuating",
+    "min_free_disk_gib": 12,
+    "min_available_memory_gib": 4,
+    "thresholds": "provisional_screening_not_performance_qualification"
+  },
+  "gates": {
+    "production_release": false,
+    "host_acceptance": false,
+    "actual_human_admission": false,
+    "actuation_enabled": false,
+    "hardware_acceptance": false,
+    "authorized_install_workspace_on_host": false,
+    "live_periph": false,
+    "concurrent_same_prefix": false,
+    "automatic_start": false,
+    "independent_approval_surface": false
+  }
+}

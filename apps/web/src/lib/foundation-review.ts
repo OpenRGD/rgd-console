@@ -1,7 +1,7 @@
 import type { ImportedModel, RgdLink } from './contracts';
 import { nominalBody, type NominalJointInput } from './body-kinematics.ts';
 import { nominalRpy } from './model-metadata.ts';
-import { validRobotRegistry } from './workspace-context.ts';
+import { matchingModel, validRobotRegistry } from './workspace-context.ts';
 import { parseVisualJson } from './visual-json.ts';
 
 export const MAX_REPORT=256*1024;
@@ -52,7 +52,7 @@ type Review = {
   layout:'DESCRIPTION_MAP'|'LEGACY_SPLIT'|'UNSUPPORTED'|null;
   diagnostics:string[];
   coverage:Coverage|null;
-  view:{links:RgdLink[]; joints:ReviewJoint[]}|null;
+  view:{display_label:string|null; links:RgdLink[]; joints:ReviewJoint[]}|null;
 };
 
 function exact(x:object,fields:string) {
@@ -62,10 +62,14 @@ function exact(x:object,fields:string) {
 }
 const count=(n:number, max=512)=>Number.isInteger(n)&&n>=0&&n<=max;
 const known=(n:number|null)=>n===null||Number.isFinite(n);
+// Core identifiers are printable strings of at most 256 Unicode code points.
+const validText=(v:unknown)=>typeof v==='string' && v.length>0 && v===v.trim() &&
+  [...v].length<=256 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(v);
 
 function validJoint(j:ReviewJoint):boolean {
   if(!exact(j,'id joint_type parent_link child_link axis_xyz origin_xyz_m origin_rpy_rad position') ||
-     !['REVOLUTE','CONTINUOUS','PRISMATIC','FIXED'].includes(j.joint_type??'') || !nominalRpy(j.origin_xyz_m) || !nominalRpy(j.origin_rpy_rad))return false;
+     !validText(j.id) || !['REVOLUTE','CONTINUOUS','PRISMATIC','FIXED'].includes(j.joint_type??'') ||
+     !nominalRpy(j.origin_xyz_m) || !nominalRpy(j.origin_rpy_rad))return false;
   if(j.joint_type==='FIXED')return j.position===null && j.axis_xyz===null;
   if(!nominalRpy(j.axis_xyz)?.some(n=>n!==0))return false;
   const p=j.position;
@@ -77,7 +81,8 @@ function validJoint(j:ReviewJoint):boolean {
 
 /** Accept only evidence bound to the current registry snapshot. Never hydrate an ImportedModel. */
 export function readReview(raw:unknown, instance:string, model:ImportedModel, current:Commitments):Review|null {
-  if(!raw || typeof raw!=='object')return null;
+  if(!raw || typeof raw!=='object' || !/^instance-[0-9]{4,20}$/.test(instance) ||
+     !matchingModel(model,model.model_id))return null;
   const r=raw as Review & Record<string,unknown> & {stored?:{links:number;joints:number}};
   if(!exact(r,'schema core_commit instance_id model_id archive_sha256 model_response_sha256 robot_response_sha256 stored authority review_required status physical_pose_verified coverage integrity layout diagnostics view') ||
      !/^sha256:[a-f0-9]{64}$/.test(current.robot) || !/^sha256:[a-f0-9]{64}$/.test(current.model) ||
@@ -86,7 +91,6 @@ export function readReview(raw:unknown, instance:string, model:ImportedModel, cu
      r.core_commit!=='6eab1ded1f336e7e4b881f933f30db6143df0f4b' ||
      r.authority!=='SOURCE_ONLY' || r.review_required!==true || r.physical_pose_verified!==false ||
      r.instance_id!==instance || r.model_id!==model.model_id || r.archive_sha256!==model.source_sha256 ||
-     !/^sha256:[a-f0-9]{64}$/.test(model.source_sha256) || model.model_id!=='rgd-'+model.source_sha256.slice(7,27) ||
      r.stored?.links!==model.links.length || r.stored?.joints!==model.joints.length ||
      ![null,'V1_MATCH','UNSEALED_OR_LEGACY','NO_MANIFEST'].includes(r.integrity) ||
      ![null,'LEGACY_SPLIT','DESCRIPTION_MAP','UNSUPPORTED'].includes(r.layout) ||
@@ -99,9 +103,10 @@ export function readReview(raw:unknown, instance:string, model:ImportedModel, cu
   if(r.status==='PARTIAL')return r.view===null ? r : null;
   if(r.status!=='INTERPRETED_NOMINAL'||!r.view||!exact(r.view,'links joints display_label')||
      r.diagnostics.some(x=>x!=='FIXED_AXIS_IGNORED'&&x!=='LEGACY_LIMITS_WITHHELD'))return null;
-  const {links,joints}=r.view;
-  if(!Array.isArray(links) || !Array.isArray(joints) || links.length!==c.links || joints.length!==c.joints ||
-     !links.every(l=>exact(l,'id mass_kg') && known(l.mass_kg) && (l.mass_kg===null || l.mass_kg>=0)) ||
+  const {links,joints,display_label}=r.view;
+  if((display_label!==null && !validText(display_label)) ||
+     !Array.isArray(links) || !Array.isArray(joints) || links.length!==c.links || joints.length!==c.joints ||
+     !links.every(l=>exact(l,'id mass_kg') && validText(l.id) && known(l.mass_kg) && (l.mass_kg===null || l.mass_kg>=0)) ||
      links.filter(l=>l.mass_kg!==null).length!==c.mass || !joints.every(validJoint) ||
      joints.filter(j=>j.position!==null).length!==c.position || joints.filter(j=>j.axis_xyz!==null).length!==c.axis_xyz ||
      c.origin_xyz_m!==c.joints || c.origin_rpy_rad!==c.joints || nominalBody(r.view).state!=='nominal')return null;

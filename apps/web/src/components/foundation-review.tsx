@@ -65,15 +65,22 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
   const {view,coverage:c}=report;
   const joint=view?.joints.find(j=>j.id===selected);
   const status=view?'Geometria nominale':report.status==='PARTIAL'?'Dati parziali':'Interpretazione sospesa';
+  const reason=report.diagnostics.includes('GEOMETRY_CONFLICT')
+    ? 'Le dichiarazioni geometriche del profilo sono in conflitto.'
+    : report.diagnostics.includes('INVALID_VECTOR')
+    ? 'Un vettore geometrico del profilo non è valido.'
+    : 'Servono dati coerenti e una catena cinematica completa.';
   return <div className="space-y-5" data-testid="foundation-review">
     <Panel title="Confronto con lo ZIP registrato" subtitle="Sola lettura · il modello e l’istanza restano invariati" action={<button type="button" className="min-h-11 rounded-lg border border-line px-4 text-sm text-mint" onClick={clear}>Chiudi rapporto</button>}>
       <div className="grid gap-5 p-5 text-sm md:grid-cols-3">
         <div><p className="eyebrow">REGISTRO CONSOLE</p>
           <p className="my-2 text-base">{model.links.length} link · {model.joints.length} giunti</p>
+          <p className="mb-1 break-words text-xs text-muted">Nome registrato · <bdi>{model.name}</bdi></p>
           <span className="text-xs text-muted">{model.profile_state==='structurally_inspected'?'Ispezione strutturale':'Foundation parziale'}</span>
         </div>
         <div><p className="eyebrow">LETTURA CORE</p>
           <p className="my-2 text-base">{c?c.links+' link · '+c.joints+' giunti':'Geometria non disponibile'}</p>
+          {view && <p className="mb-1 break-words text-xs text-muted">Nome dichiarato · <bdi>{view.display_label??'Non dichiarato'}</bdi></p>}
           <Pill tone={view?'mint':'amber'}>{status}</Pill>
         </div>
         <div><p className="eyebrow">INTEGRITÀ</p>
@@ -85,7 +92,7 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
         <p className="text-amber">Rapporto locale non autenticato. Profilo attivo, calibrazione e posa fisica non verificati.</p>
         {report.layout==='LEGACY_SPLIT' && <p>Profilo storico · Core ha letto la geometria distribuita tra descrizione e dinamica.</p>}
         {c && <p>Origini XYZ {c.origin_xyz_m}/{c.joints} · RPY {c.origin_rpy_rad}/{c.joints} · Masse {c.mass}/{c.links} · Giunti con limiti dichiarati {c.position}</p>}
-        {!view && <p role="status">Anteprima sospesa. Servono dati coerenti e una catena cinematica completa.</p>}
+        {!view && <p role="status">Anteprima sospesa. {reason}</p>}
         {report.diagnostics.includes('LEGACY_LIMITS_WITHHELD') && <p>Esclusi gli intervalli storici senza evidenza applicabile.</p>}
         {!!report.diagnostics.length && <details className="text-muted"><summary className="cursor-pointer">Diagnostica Core</summary>
           <p className="mono mt-1 break-all">{report.diagnostics.join(' · ')}</p></details>}

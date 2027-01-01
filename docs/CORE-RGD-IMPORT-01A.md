@@ -2,7 +2,7 @@
 
 [Core owner return](https://github.com/OpenRGD/openrgd/issues/94#issuecomment-8237181046) · [Console tracking](https://github.com/OpenRGD/rgd-console/issues/19) · [Core candidate](https://github.com/OpenRGD/openrgd/tree/6eab1ded1f336e7e4b881f933f30db6143df0f4b/contracts/foundation-consistency/nominal-view/v0.1.0)
 
-**GO for isolated source review. CHANGE before promotion. HOLD for host rollout, migration, active revision, HAL and CAL.** This is a private, local comparison. Both Core and Console candidates need independent review. An installed instance remains on its original revision.
+**01B · GO for the isolated consumer. Candidate source integration requires green final checks and maintainer acceptance. HOLD for host rollout, migration, active revision, HAL and CAL.** The installed instance stays on its original revision. The dated evidence below distinguishes the original 01A reconstruction from the host comparison.
 
 ## Why preserve both views
 
@@ -44,6 +44,16 @@ The report is unsigned. Hash equality binds inputs to a snapshot. It cannot atte
 
 The [model interop workflow](../.github/workflows/model-metadata-interop.yml) reuses the Core split fixture and actual Rust exports, including the minimal arm and incomplete transforms. The checks cover deterministic repeat, immutable inputs, exclusive output, mismatched digest suffixes, cross-instance selection, changed response bytes, unit conflicts and refusal to render partial or withheld reports.
 
-For the reported private case, the isolated RC reconstruction yielded zero stored links and joints. The source review recovered eight links, seven joints, seven XYZ and seven RPY declarations. One fixed joint has no applicable position interval. V1 remains unverified. These results concern a separate reconstruction. Independent confirmation from the installed host is outstanding. Return only aggregate counts, equality and preservation results. Keep full digests, identifiers, private paths, responses, screenshots and ZIPs off the public trackers.
+For the reported private case, the initial isolated RC reconstruction yielded zero stored links and joints. The source review recovered eight links, seven joints, seven XYZ and seven RPY declarations. One fixed joint has no applicable position interval. V1 remains unverified. Return only aggregate counts, equality and preservation results. Keep full digests, identifiers, private paths, responses, screenshots and ZIPs off the public trackers.
 
-Source promotion still requires CI and owner review of legacy handling, provenance and loss. A migration or derived revision needs a separate decision and a recoverable prior state. [Core #96](https://github.com/OpenRGD/openrgd/pull/96) handles active-profile evidence independently. This view cannot establish activation.
+## 01B · Source and consumer decision · 2027-01-01
+
+The [first Fedora comparison](https://github.com/OpenRGD/openrgd/issues/94#issuecomment-8238714741) matched the model response. A subsequent operator run on [RC #42](https://github.com/OpenRGD/rgd-console/tree/9fddcfd5437645d09728981fbabc518bcce4c169) also read the installed archive and workspace through the read-only volume. It reported one matching instance, full archive equality, unchanged inputs and the same nominal counts. This closes the host **comparison**. The browser checks below used an isolated registry. No candidate web build has been qualified on that installation.
+
+The pinned [Core reader](https://github.com/OpenRGD/openrgd/tree/6eab1ded1f336e7e4b881f933f30db6143df0f4b/contracts/foundation-consistency/nominal-view/v0.1.0) remains the sole source interpreter. Continue using the same offline adapter and report version. A nominal report produced by [01A](https://github.com/OpenRGD/rgd-console/tree/1dfed95dfcd1912a103e4688625c22471fb5941f) gave identical bytes when regenerated on the same local inputs. An old report must still pass every current check.
+
+- Body shows the stored name and the optional source label separately. A label never updates a model, instance or selection. The browser checks the existing model contract and the shape of the label and identifiers before rendering.
+- The adapter previously discarded a whole diagnostic when Core qualified it with a vector field. Preserve the category alone. The Rust export regression now checks both `GEOMETRY_CONFLICT` and `INVALID_VECTOR` with no geometry, private paths or diagnostic payload. A conflict stays blocked.
+- The local Chromium run covered the standalone change and the combined source with [#43](https://github.com/OpenRGD/rgd-console/tree/6d9c491ce97ac136a9ce09f6e560143800b46e07) and #42. At widths of 1440 and 390 pixels, legacy and modern complete inputs rendered. Missing frames, a conflicting legacy declaration, a partial V1 reference and a changed V1 copy had no preview. Wrong-instance and changed-response reports were refused. Selection changes discarded late responses. Close and reload cleared the preview. The review issued only GET requests and preserved workspace and archive bytes.
+
+Before any host change, resolve the build's Next.js dependency warning separately and review the exact integrated artifact. A migration or derived revision needs a separate decision and a recoverable prior state. [Core #96](https://github.com/OpenRGD/openrgd/pull/96) handles active-profile evidence independently. This view cannot establish activation.

@@ -42,6 +42,7 @@ try {
     assert.equal(readReview(report,instance,model,{...context,robot:context.model}),null);
     assert.equal(readReview(report,instance,model,{...context,model:context.robot}),null);
     assert.equal(readReview(report,'instance-0002',model,context),null);
+    assert.equal(readReview(report,instance,{...model,source_format:'other'},context),null);
     for(const patch of [{authority:'ACTIVE'},{physical_pose_verified:true},{review_required:false},
       {archive_sha256:zipHash.slice(0,27)},{core_commit:'main'},{stored:{links:0,joints:0}},{extra:true}]){
       assert.equal(accept({...report,...patch}),null);
@@ -76,11 +77,18 @@ try {
       continue;
     }
     const joints=report.view.joints;
+    for (const display_label of [null,'Modello dichiarato']) {
+      const labeled={...report,view:{...report.view,display_label}};
+      assert.equal(accept(labeled)?.view.display_label,display_label);
+      assert.equal(JSON.stringify(model),JSON.stringify(JSON.parse(modelBytes)));
+    }
     assert.equal(positionLabel(joints.find(j=>j.joint_type==='PRISMATIC')),'0 … 0.2 m');
     assert.equal(positionLabel(joints.find(j=>j.joint_type==='FIXED')),'Non applicabili');
     assert.match(positionLabel(joints.find(j=>j.joint_type==='REVOLUTE')),/ rad$/);
     for(const change of [
       r=>r.status='PARTIAL', r=>r.coverage.joints++, r=>r.view.joints[0].origin_rpy_rad=null,
+      r=>r.view.display_label={name:'unexpected'}, r=>r.view.display_label='a\nb',
+      r=>r.view.display_label='x'.repeat(257), r=>r.view.joints[0].id=' invalid ',
       r=>r.view.joints[1].id=r.view.joints[0].id, r=>r.view.joints.find(j=>j.joint_type==='PRISMATIC').position.unit='rad',
       r=>r.view.joints.find(j=>j.joint_type==='FIXED').position={unit:'rad',lower:0,upper:0},
     ]){

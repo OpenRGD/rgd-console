@@ -37,6 +37,14 @@ def load_consumer(root):
         sys.path[:] = saved
 
 
+def diagnostic_code(item):
+    """Keep the category of a field-qualified Core finding, never its payload."""
+    category = item['code'].partition(':')[0]
+    if not re.fullmatch('[A-Z0-9_]{1,80}', category):
+        raise ValueError('Unexpected Core diagnostic')
+    return category
+
+
 def compare(core, robot_raw, model_raw, raw):
     source = core.source
     robot = source.parse_object(source.decode_text(robot_raw))
@@ -69,8 +77,7 @@ def compare(core, robot_raw, model_raw, raw):
             or binding.get('stored_comparison') != {'archive_match': True, **counts}
             or result['status'] not in ('INTERPRETED_NOMINAL', 'PARTIAL', 'WITHHELD')):
         raise ValueError('Unbound source report')
-    codes = sorted({item['code'] for item in result['diagnostics']
-                    if re.fullmatch('[A-Z0-9_]{1,80}', item['code'])})
+    codes = sorted({diagnostic_code(item) for item in result['diagnostics']})
     return {
         'schema': 'console.foundation-review.v0.1-candidate', 'core_commit': CORE_COMMIT,
         'instance_id': instance_id, 'model_id': model_id, 'archive_sha256': digest,

@@ -13,7 +13,7 @@
     "contracts/console/v1/peripheral-host-response.v0.1-candidate.schema.json": "b24fe1ad725547e19fae64ec7cc37d4d04efc49e"
   },
   "browser_validation": {
-    "ajv": "8.17.1",
+    "ajv": "8.21.0",
     "ajv_formats": "3.0.1"
   },
   "transport": "offline_replay_only",

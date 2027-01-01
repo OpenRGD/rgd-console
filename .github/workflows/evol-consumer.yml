@@ -60,5 +60,5 @@ jobs:
           CONSOLE_BODY_FIXTURE_JSON: ${{ runner.temp }}/evol/imported.json
         run: |
           cargo test --manifest-path services/api/Cargo.toml model_import::tests::export_nominal_body_fixture -- --ignored --exact --nocapture
-          npm install --prefix apps/web --no-package-lock --no-save --ignore-scripts --no-audit --no-fund ajv@8.17.1
+          npm install --prefix apps/web --no-package-lock --no-save --ignore-scripts --no-audit --no-fund
           node --experimental-strip-types --test scripts/check_evol_consumer.mjs

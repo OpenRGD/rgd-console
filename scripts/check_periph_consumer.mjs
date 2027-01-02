@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {PERIPH_SOURCE_COMMIT,PERIPH_SCHEMAS} from '../apps/web/src/lib/periph-schema-snapshot.ts';
 import {parsePeriphSnapshot,readStatus,statusRequest} from '../apps/web/src/lib/periph-readonly.ts';
@@ -7,6 +8,13 @@ const [owner,fixtures]=process.argv.slice(2);
 assert.ok(owner&&fixtures);
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
 const lock=read('release/periph-consumer-pin.json');
+const web=createRequire(new URL('../apps/web/package.json',import.meta.url));
+const deps=web('./package.json').dependencies;
+for(const name of ['ajv','ajv-formats']){
+  const expected=lock.browser_validation[name.replace('-','_')];
+  assert.equal(deps[name],expected,`${name} manifest differs from the browser pin`);
+  assert.equal(web(`${name}/package.json`).version,expected,`${name} installation differs from the browser pin`);
+}
 assert.equal(PERIPH_SOURCE_COMMIT,lock.commit);
 for(const path of Object.keys(lock.schema_blobs))assert.deepEqual(readFileSync(path),readFileSync(join(owner,path)));
 for(const [name,schema] of Object.entries(PERIPH_SCHEMAS))assert.deepEqual(schema,read(join(owner,'contracts/console/v1/peripheral-'+name+'.v0.1-candidate.schema.json')));

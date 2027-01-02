@@ -17,6 +17,12 @@ on:
       - 'scripts/review_registered_model.py'
       - 'scripts/check_foundation_review.mjs'
       - 'scripts/check_foundation_recovery.py'
+      - 'scripts/check_persistent_review.py'
+      - 'scripts/stage_nominal_review.py'
+      - 'services/api/src/nominal_review.rs'
+      - 'services/api/src/routes.rs'
+      - 'services/api/src/main.rs'
+      - 'apps/web/src/components/sections.tsx'
       - 'apps/web/src/lib/foundation-review.ts'
       - 'apps/web/src/components/foundation-review.tsx'
       - '.github/workflows/model-metadata-interop.yml'
@@ -36,6 +42,12 @@ on:
       - 'scripts/review_registered_model.py'
       - 'scripts/check_foundation_review.mjs'
       - 'scripts/check_foundation_recovery.py'
+      - 'scripts/check_persistent_review.py'
+      - 'scripts/stage_nominal_review.py'
+      - 'services/api/src/nominal_review.rs'
+      - 'services/api/src/routes.rs'
+      - 'services/api/src/main.rs'
+      - 'apps/web/src/components/sections.tsx'
       - 'apps/web/src/lib/foundation-review.ts'
       - 'apps/web/src/components/foundation-review.tsx'
       - '.github/workflows/model-metadata-interop.yml'
@@ -113,3 +125,20 @@ jobs:
           python3 -m pip install ./_interop/core pytest==9.2.0
           PYTHONPATH="$PWD/_interop/foundation/tests" python3 -m pytest -q scripts/check_foundation_recovery.py
           node --experimental-strip-types scripts/check_foundation_review.mjs _interop/foundation _interop
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenRGD/openrgd
+          ref: 8b910fc8affa3b7a532d9d865047128504257d3f
+          path: _interop/recovery
+          persist-credentials: false
+          sparse-checkout: |
+            contracts/foundation-consistency/nominal-view/v0.1.0
+            contracts/source-assessment/v0.1.0
+            tools
+            src
+            tests
+      - name: Replay private staging and restart against the real loopback API
+        run: |
+          test "$(git -C _interop/recovery rev-parse HEAD)" = 8b910fc8affa3b7a532d9d865047128504257d3f
+          cargo build --manifest-path services/api/Cargo.toml
+          PYTHONPATH="$PWD/_interop/recovery/tests:$PWD/_interop/recovery/src" python3 -m pytest -q scripts/check_persistent_review.py

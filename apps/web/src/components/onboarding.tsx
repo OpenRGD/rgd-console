@@ -40,7 +40,8 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
         <FieldRow title="Modello" value={model.name} />
         <FieldRow title="Standard dichiarato" value={model.standard_version ?? 'Non dichiarato'} />
         <FieldRow title="Identità kernel" value={model.kernel_identity ?? 'Non presente'} />
-        <FieldRow title="Import" value={model.profile_state.replaceAll('_', ' ')} />
+        <FieldRow title="Lettura archivio" value={model.profile_state==='structurally_inspected'?'Struttura ispezionata':'Foundation parziale'}
+          caption={model.joints.length?'Il registro mostra solo limiti angolari. Per gli intervalli in metri apri Body → Verifica archivio.':'Il registro non contiene giunti. Dopo la selezione dell’istanza apri Body → Verifica archivio per il confronto Core.'} />
         <FieldRow title="ID importazione locale" value={model.model_id} caption="Derivato dall'archivio ZIP; non è un’identità fisica o Life." />
         <FieldRow title="RPY nominale disponibile" value={`${orientation.declared}/${orientation.total}`} caption={`${orientation.unknown} articolazioni senza terna RPY disponibile. Un valore 0 / 0 / 0 è distinto da un dato non noto.`} />
         <FieldRow title="SHA-256 dell'archivio" value={model.source_sha256} caption="Non equivale all'integrity root canonico OpenRGD" />

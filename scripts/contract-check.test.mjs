@@ -181,7 +181,8 @@ test('import supports ZIP-packaged .rgd alias without accepting arbitrary single
 
 test('onboarding remains non-actuating and separates model from instance', () => {
   const source = file('apps/web/src/components/onboarding.tsx');
-  for (const step of ['Installazione', 'Import RGD', 'Robot workspace', 'Discovery', 'Mapping', 'Readiness']) assert.ok(source.includes(step));
+  // User-facing labels follow the compact first-user wizard; retain the distinct phases.
+  for (const step of ['Dettagli installazione', 'Aggiungi robot', 'Modello', 'Inventario host', 'Associazioni', 'Stato']) assert.ok(source.includes(step));
   assert.match(source, /apiWrite<ImportedModel>\('\/models\/import'/);
   assert.match(source, /apiWrite<RobotRecord>\('\/instances'/);
   assert.match(source, /proposed_unverified|NON VERIFICATO/);

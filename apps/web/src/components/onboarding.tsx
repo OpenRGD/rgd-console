@@ -9,15 +9,17 @@ import {
 import type { BindingDraft, DiscoveryReport, HostInspection, HostInventory, InstallationDiagnostics, ImportedModel, ReadinessReport, RgdHalInspection, RobotRecord } from '@/lib/contracts';
 import { apiGet, apiWrite } from '@/lib/api';
 import { describeNominalRpy, nominalRpyCoverage } from '@/lib/model-metadata';
+import {modelDisplayName,suggestedRobotName} from '@/lib/model-display';
+import {matchingModel} from '@/lib/workspace-context';
 import { EmptyState, Panel, Pill, SectionHeading, StateBlock } from './ui';
 
 const STEPS = [
-  { name: 'Installazione', subtitle: 'System overview' },
-  { name: 'Import RGD', subtitle: 'Modello & istanza' },
-  { name: 'Robot workspace', subtitle: 'Struttura dichiarata' },
-  { name: 'Host inventory', subtitle: 'Snapshot passivo' },
-  { name: 'Mapping', subtitle: 'HAL RGD & proposte' },
-  { name: 'Readiness', subtitle: 'Gap e sicurezza' },
+  { name: 'Installazione' },
+  { name: 'Aggiungi robot' },
+  { name: 'Modello' },
+  { name: 'Inventario host' },
+  { name: 'Associazioni' },
+  { name: 'Stato' },
 ] as const;
 
 function FieldRow({ title, value, caption }: { title: string; value: string; caption?: string }) {
@@ -29,12 +31,21 @@ function FieldRow({ title, value, caption }: { title: string; value: string; cap
 
 export function ModelSummary({ model, compact = false }: { model: ImportedModel; compact?: boolean }) {
   const orientation = nominalRpyCoverage(model.joints);
-  return <div className="space-y-4">
+  return <div className="space-y-4" data-testid="onboarding-model-summary">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{modelDisplayName(model)}</h2><Pill tone="amber">Integrità canonica non verificata</Pill></div>
+    {model.geometry_state==='no_joint_topology'&&<div role="status" className="rounded-lg border border-amber/25 p-3 text-xs text-amber">Nessuna articolazione riconosciuta. Il formato potrebbe non essere interpretato completamente.</div>}
     <div className="grid gap-3 sm:grid-cols-3">
-      <StateBlock title="Link dichiarati" value={String(model.links.length)} hint="Topologia nominale" icon={<BoxIcon size={17} />} />
-      <StateBlock title="Articolazioni" value={String(model.joints.length)} hint="Nessuna posizione osservata" icon={<CircleDot size={17} />} />
-      <StateBlock title="Sensori" value={String(model.sensors.length)} hint="Dispositivi non identificati" icon={<RadioTower size={17} />} />
+      <StateBlock title="Link riconosciuti" value={String(model.links.length)} hint="Modello nominale" icon={<BoxIcon size={17} />} />
+      <StateBlock title="Articolazioni riconosciute" value={String(model.joints.length)} hint="Non misurate" icon={<CircleDot size={17} />} />
+      <StateBlock title="Sensori riconosciuti" value={String(model.sensors.length)} hint="Non verificati sul robot" icon={<RadioTower size={17} />} />
     </div>
+    {!compact && <Panel title="Articolazioni descritte" subtitle="Geometria nominale: RPY in radianti (roll / pitch / yaw), non posa osservata">
+      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-4 py-3">RPY nominale (rad)</th><th className="px-5 py-3">Limiti angolari (rad)</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-4 py-3 text-slate-300">{describeNominalRpy(j.origin_rpy_rad)}</td><td className="mono px-5 py-3 text-slate-300">{j.lower_limit == null ? '?' : j.lower_limit.toFixed(3)} … {j.upper_limit == null ? '?' : j.upper_limit.toFixed(3)}</td></tr>)}</tbody></table></div> : <EmptyState title="Nessuna articolazione riconosciuta" message="Controlla il formato del modello." icon={<Layers3 size={20} />} />}
+    </Panel>}
+
+    <details className="rounded-xl border border-line bg-panel p-4">
+      <summary className="cursor-pointer text-sm font-medium">Dettagli e provenienza</summary>
+      <div className="mt-4 space-y-3">
     <Panel title="Identità del profilo" subtitle="Estratta dai file RGD, non dall'hardware fisico">
       <div className="px-5 py-3 sm:px-6">
         <FieldRow title="Modello" value={model.name} />
@@ -42,7 +53,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
         <FieldRow title="Identità kernel" value={model.kernel_identity ?? 'Non presente'} />
         <FieldRow title="Import" value={model.profile_state.replaceAll('_', ' ')} />
         <FieldRow title="ID importazione locale" value={model.model_id} caption="Derivato dall'archivio ZIP; non è un’identità fisica o Life." />
-        <FieldRow title="RPY nominale disponibile" value={`${orientation.declared}/${orientation.total}`} caption={`${orientation.unknown} articolazioni senza terna RPY disponibile. Un valore 0 / 0 / 0 è distinto da un dato non noto.`} />
+        <FieldRow title="RPY nominale disponibile" value={orientation.total?String(orientation.declared)+"/"+String(orientation.total):"Non valutabile"} caption={`${orientation.unknown} articolazioni senza terna RPY disponibile. Un valore 0 / 0 / 0 è distinto da un dato non noto.`} />
         <FieldRow title="SHA-256 dell'archivio" value={model.source_sha256} caption="Non equivale all'integrity root canonico OpenRGD" />
       </div>
     </Panel>
@@ -55,19 +66,23 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
         <FieldRow title="Life / History" value="Non valutati in questa vista" caption="Nessuna continuità o Chronon viene dedotta dal modello." />
       </div>
     </Panel>}
-    {!compact && <Panel title="Articolazioni descritte" subtitle="Geometria nominale: RPY in radianti (roll / pitch / yaw), non posa osservata">
-      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-4 py-3">RPY nominale (rad)</th><th className="px-5 py-3">Limiti angolari (rad)</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-4 py-3 text-slate-300">{describeNominalRpy(j.origin_rpy_rad)}</td><td className="mono px-5 py-3 text-slate-300">{j.lower_limit == null ? '?' : j.lower_limit.toFixed(3)} … {j.upper_limit == null ? '?' : j.upper_limit.toFixed(3)}</td></tr>)}</tbody></table></div> : <EmptyState title="Articolazioni non presenti" message="Non genero giunti o geometrie non dichiarati nello standard." icon={<Layers3 size={20} />} />}
-    </Panel>}
-    <div className="rounded-xl border border-amber/20 bg-amber/5 p-4 text-xs leading-5 text-amber">
-      <p className="flex items-center gap-2 font-semibold"><CircleAlert size={15} /> Integrità canonica non verificata</p>
-      <p className="mt-2">Il parser della Console produce solo un'anteprima strutturale. Non sostituisce <code>rgd check</code>, non garantisce la completezza geometrica e non autorizza movimenti.</p>
-      {!!model.warnings.length && <ul className="mt-3 list-disc space-y-1 pl-4">{model.warnings.slice(0, 10).map((warning, i) => <li key={i}>{warning}</li>)}{model.warnings.length > 10 && <li>Altri {model.warnings.length - 10} avvisi.</li>}</ul>}
-    </div>
+
+        {!!model.warnings.length && <ul className="list-disc space-y-1 pl-5 text-xs text-amber">{model.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>}
+      </div>
+    </details>
   </div>;
 }
 
-export function OnboardingWizard({ selectedRobot, selectedModel:model, workspaceScope, onCreated }: { selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId?: string) => Promise<void> }) {
-  const [step, setStep] = useState(0);
+export function OnboardingWizard({ robots, selectedRobot, selectedModel:model, workspaceScope, onCreated, onSelectRobot }: { robots: RobotRecord[]; selectedRobot: RobotRecord | null; selectedModel: ImportedModel|null; workspaceScope:string|null; onCreated: (robotId?: string) => Promise<void>; onSelectRobot:(id:string)=>void }) {
+  const [step, setStep] = useState(1);
+  const [pendingFile,setPendingFile]=useState<File|null>(null);
+  const [catalogTab,setCatalogTab]=useState<'robots'|'models'>('robots');
+  const [uncertain,setUncertain]=useState(false);
+  const submitting=useRef(false);
+  const generation=useRef(0);
+  const openAfterCreate=useRef<string|null>(null);
+  const stepTop=useRef<HTMLDivElement>(null);
+  useEffect(()=>{stepTop.current?.scrollIntoView({block:'start'});},[step]);
   const [models, setModels] = useState<ImportedModel[]>([]);
   const [modelId, setModelId] = useState('');
   const [robotName, setRobotName] = useState('');
@@ -92,7 +107,10 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
     void apiGet<HostInspection>('/host').then(setHost).catch(() => {});
     void apiGet<InstallationDiagnostics>('/installation/diagnostics').then(setInstallDiag).catch(() => {});
     void apiGet<HostInventory | null>('/host-reports/latest').then(setHostInventory).catch(() => {});
-    void apiGet<ImportedModel[]>('/models').then(setModels).catch(() => {});
+    void apiGet<ImportedModel[]>('/models').then(list=>{
+      if(!Array.isArray(list)||!list.every(m=>matchingModel(m,m?.model_id)))throw new Error('Invalid model registry');
+      setModels(current=>[...list,...current.filter(m=>!list.some(x=>x.model_id===m.model_id))]);
+    }).catch(()=>setError('Elenco modelli non disponibile.'));
   }, []);
   const refreshRobotContext = useCallback(async (id: string) => {
     const {scope,robotId:currentId}=scopeRef.current;
@@ -116,11 +134,13 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
     }catch{if(current()){setDetails(null);setError('Dettagli robot non disponibili dal backend.');}}
   }, []);
   useLayoutEffect(()=>{
+    generation.current+=1;
     scopeRef.current={scope:workspaceScope,robotId};
     setDetails(null);setComponentId('');setEndpointHint('');setError(null);setNotice(null);
-    if(selectedRobot?.rgd_model_id)setModelId(selectedRobot.rgd_model_id);
-    if(!robotId)setStep(old=>old>=2?1:old);
-    return ()=>{requestRef.current?.abort();scopeRef.current={scope:null,robotId:null};};
+    if(openAfterCreate.current&&robotId===openAfterCreate.current){
+      openAfterCreate.current=null;setStep(2);
+    }else if(!robotId)setStep(old=>old>=2?1:old);
+    return ()=>{generation.current+=1;requestRef.current?.abort();scopeRef.current={scope:null,robotId:null};};
   },[workspaceScope,robotId,selectedRobot?.rgd_model_id]);
   useEffect(()=>{
     if(robotId)void refreshRobotContext(robotId);
@@ -134,22 +154,23 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
     ...effectiveModel.links.map(l => ({ id: l.id, category: 'Link' })),
   ] : [];
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null); setNotice(null);
-    if (!/\.(zip|rgd)$/i.test(file.name)) { setError('Scegli un pacchetto RGD .zip oppure .rgd (archivio ZIP valido).'); return; }
-    if (file.size > 8 * 1024 * 1024) { setError('Limite 8 MiB: riduci il bundle prima dell’importazione.'); return; }
-    setBusy(true);
-    try {
-      const data = new FormData(); data.append('file', file, file.name);
-      const imported = await apiWrite<ImportedModel>('/models/import', data);
-      setModels(existing => [...existing.filter(m => m.model_id !== imported.model_id), imported]);
-      if(scopeRef.current.scope!==workspaceScope)return;
-      setModelId(imported.model_id); setRobotName(imported.name);
-      setNotice('Profilo importato per ispezione. Crea ora una distinta istanza fisica.');
-    } catch (e) { if(scopeRef.current.scope===workspaceScope)setError(e instanceof Error ? e.message : 'Import fallito'); }
-    finally { setBusy(false); }
+  const chooseFile=(file:File|undefined)=>{
+    if(!file||busy)return;
+    setError(null);setNotice(null);
+    setPendingFile(null);setModelId('');setRobotName('');
+    if(!/\.(zip|rgd)$/i.test(file.name)){setError('Seleziona un archivio RGD (.zip o .rgd).');return;}
+    if(file.size===0||file.size>8*1024*1024){setError('Il file deve essere tra 1 byte e 8 MiB.');return;}
+    setPendingFile(file);setModelId('');setRobotName(suggestedRobotName({name:'',source_file:file.name}));
   };
+  const chooseModel=(id:string)=>{
+    const found=models.find(m=>m.model_id===id);
+    setPendingFile(null);setModelId(id);setRobotName(found?suggestedRobotName(found):'');setError(null);setNotice(null);
+  };
+  const openRobot=(robot:RobotRecord)=>{
+    if(!robot.rgd_model_id||busy)return;
+    setError(null);setNotice(null);onSelectRobot(robot.id);setStep(2);
+  };
+
   const uploadHostInventory = async (file: File | undefined) => {
     if (!file) return;
     setError(null); setNotice(null);
@@ -170,18 +191,48 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
     finally { setBusy(false); }
   };
 
-  const createInstance = async () => {
-    if (!modelId || !robotName.trim()) { setError('Seleziona un modello e indica il nome dell’istanza.'); return; }
-    setBusy(true); setError(null); setNotice(null);
-    try {
-      const robot = await apiWrite<RobotRecord>('/instances', { model_id: modelId, name: robotName.trim() });
-      // A late registration must not replace a newer explicit selection.
-      if(scopeRef.current.scope!==workspaceScope){await onCreated();return;}
-      await onCreated(robot.id);
-      setStep(2);
-      setNotice(`Istanza ${robot.name} registrata. Nessun dispositivo fisico è stato attivato.`);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Creazione istanza fallita'); }
-    finally { setBusy(false); }
+  // Import is content-idempotent, instance registration is not.
+  // Never replay a registration automatically after an ambiguous response.
+  const submitRobot=async(create:boolean)=>{
+    if(submitting.current||busy||uncertain)return;
+    const name=robotName.trim(),file=pendingFile;
+    let selected=chosenModel;
+    if((!file&&!selected)||(create&&!name)){setError('Scegli un modello e indica il nome del robot.');return;}
+    const epoch=generation.current;
+    const current=()=>epoch===generation.current;
+    let creating=false,created:RobotRecord|null=null;
+    submitting.current=true;setBusy(true);setError(null);setNotice(null);
+    try{
+      if(file){
+        const data=new FormData();data.append('file',file,file.name);
+        const imported=await apiWrite<ImportedModel>('/models/import',data);
+        if(!matchingModel(imported,imported?.model_id))throw new Error('Risposta modello non valida.');
+        setModels(existing=>[...existing.filter(m=>m.model_id!==imported.model_id),imported]);
+        if(!current())return;
+        selected=imported;setModelId(imported.model_id);setPendingFile(null);
+      }
+      if(!selected||!current())return;
+      if(!create){setNotice('Modello importato.');setCatalogTab('models');return;}
+      creating=true;
+      created=await apiWrite<RobotRecord>('/instances',{model_id:selected.model_id,name});
+      if(!created?.id||created.rgd_model_id!==selected.model_id)throw new Error('Risposta registrazione non coerente.');
+      if(!current()){await onCreated();return;}
+      openAfterCreate.current=created.id;
+      setModelId('');setRobotName('');setPendingFile(null);
+      setNotice('Robot aggiunto.');setCatalogTab('robots');
+      await onCreated(created.id);
+    }catch(e){
+      if(creating){
+        setUncertain(true);
+        setError(created?'Controlla il robot nel registro.':'Esito della registrazione non confermato.');
+      }else if(current())setError(e instanceof Error?e.message:'Importazione non riuscita.');
+    }finally{submitting.current=false;setBusy(false);}
+  };
+  const verifyRegistration=async()=>{
+    setBusy(true);
+    try{await onCreated();setUncertain(false);setCatalogTab('robots');setNotice('Registro aggiornato. Controlla se il robot è già presente.');setError(null);}
+    catch{setError('Registro non disponibile. Riprova la verifica, non la registrazione.');}
+    finally{setBusy(false);}
   };
   // Deliberately only populates form fields. An operator must review and
   // explicitly save a PROPOSED_UNVERIFIED draft. Never open CAN or auto-bind.
@@ -206,67 +257,54 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
   };
 
   const jump = (index: number) => {
-    if (index >= 2 && !robotId) { setError('Per proseguire crea prima un’istanza RGD.'); setStep(1); return; }
+    if(busy)return;
+    if (index >= 2 && !robotId) { setError('Aggiungi prima un robot.'); setStep(1); return; }
     setError(null); setNotice(null); setStep(index);
   };
 
   return <>
-    <SectionHeading overline="MODEL-FIRST / FOUNDATION v0.3" title="Robot Onboarding" description="Importa un modello, registra l'istanza fisica e documenta cosa è noto, assente o ancora non verificato. La Console non effettua movimenti." extra={<Pill tone="mint"><ShieldCheck size={13} /> NON ATTUANTE</Pill>} />
-    <nav aria-label="Passaggi del wizard" className="mb-6 grid gap-2 sm:grid-cols-3 xl:grid-cols-6">{STEPS.map((stage, i) => <button key={stage.name} type="button" disabled={i >= 2 && !robotId} onClick={() => jump(i)} aria-current={step === i ? 'step' : undefined} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${step === i ? 'border-mint/40 bg-mint/10' : 'border-line bg-elevated hover:border-slate-500'}`}><span className={`mono text-[10px] ${step === i ? 'text-mint' : 'text-muted'}`}>STEP {String(i + 1).padStart(2, '0')}</span><div className="mt-2 text-xs font-semibold text-slate-100">{stage.name}</div><p className="mt-1 text-[10px] text-muted">{stage.subtitle}</p></button>)}</nav>
+    <div ref={stepTop} className="scroll-mt-24 mb-5"><h1 className="text-2xl font-semibold text-white">Configurazione robot</h1></div>
+    <nav aria-label="Passaggi del wizard" className="mb-5 flex flex-wrap gap-2">{STEPS.slice(1).map((stage,index)=>{const i=index+1;return <button key={stage.name} type="button" disabled={busy||(i>=2&&!robotId)} onClick={()=>jump(i)} aria-current={step===i?'step':undefined} className={'rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-40 '+(step===i?'border-mint/40 bg-mint/10 text-mint':'border-line text-slate-300')}><span className="mr-2 text-muted">{i}</span>{stage.name}</button>;})}</nav>
     {error && <div role="alert" className="mb-5 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-xs text-rose-200">{error}</div>}
     {notice && <div role="status" className="mb-5 rounded-xl border border-mint/20 bg-mint/5 p-4 text-xs text-mint">{notice}</div>}
 
-    {step === 0 && <div className="grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
-      <Panel title="OpenRGD Console è pronta per l'onboarding" subtitle="Nessun middleware o robot specifico richiesto">
-        <div className="space-y-4 p-6">
-          <div className="rounded-xl border border-mint/20 bg-mint/5 p-5"><FileCheck2 className="text-mint" size={24} /><h3 className="mt-3 text-lg font-semibold">Un solo flusso per qualsiasi robot</h3><p className="mt-2 text-sm leading-6 text-muted">Il modello viene importato e ispezionato prima di cercare hardware. Ogni istanza fisica mantiene una propria identità, distinta dal modello teorico.</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">{[
-            ['Profilo RGD', 'ZIP con cartella spec/ e moduli Foundation'],
-            ['Rete', 'Nessuna connessione necessaria dopo il deploy'],
-            ['Hardware', 'Non richiesto durante la prima importazione'],
-            ['Sicurezza', 'Nessuna connessione motoria o esecuzione moduli'],
-          ].map(([title, caption]) => <div key={title} className="rounded-lg border border-line p-4"><p className="text-sm font-medium">{title}</p><p className="mt-1 text-xs leading-5 text-muted">{caption}</p></div>)}</div>
-          {installDiag && <div className="rounded-xl border border-line bg-[#0b141d] p-4 text-xs leading-6 text-slate-300">
-            <div className="font-semibold text-slate-100">Diagnostica API · v{installDiag.console_version}</div>
-            <div>Persistenza locale: {installDiag.data_directory_present ? 'directory presente' : 'non rilevata'}</div>
-            <div>Modelli importati: {installDiag.imported_models}</div>
-            <div>Report host: {installDiag.host_report_imported ? 'caricato (non verificato)' : 'non caricato'}</div>
-            <div className="text-amber">Validator canonico: da integrare · attuazione: disabilitata</div>
-          </div>}
-          {robotId && <button type="button" onClick={() => jump(2)} className="rounded-lg border border-line px-4 py-3 text-xs text-slate-200 hover:border-mint/50">Continua con {selectedRobot?.name} <ArrowRight className="ml-1 inline" size={14} /></button>}
-        </div>
-      </Panel>
-      <Panel title="Runtime environment" subtitle="Dati del processo API, non scansione del computer fisico"><div className="p-5 sm:p-6">
-        <FieldRow title="Sistema" value={host?.operating_system ?? 'Non disponibile'} />
-        <FieldRow title="Distribuzione dell'ambiente" value={host?.environment_distribution ?? 'Non rilevata'} />
-        <FieldRow title="Architettura" value={host?.architecture ?? '—'} />
-        <FieldRow title="Scope" value={host?.inspection_scope ?? '—'} />
-        <FieldRow title="Host verificato" value="NO" caption="In Docker viene rilevato il sistema del container, non l'host Ubuntu/Fedora." />
-        <FieldRow title="Controllo motorio" value="DISABILITATO" />
-        <button type="button" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#081817]" onClick={() => jump(1)}>Inizia importazione <ArrowRight size={15} /></button>
-      </div></Panel>
-    </div>}
 
-    {step === 1 && <div className="grid gap-5 xl:grid-cols-[1.05fr_.95fr]">
-      <Panel title="Importa un profilo RGD" subtitle="Pacchetto RGD: .zip o .rgd compatibile contenente spec/">
-        <div className="space-y-5 p-6">
-          <label className="flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-mint/35 bg-mint/[.035] px-6 py-10 text-center hover:bg-mint/10">
-            <UploadCloud size={30} className="text-mint" />
-            <span className="mt-3 text-sm font-semibold text-slate-100">{busy ? 'Importazione…' : 'Seleziona pacchetto RGD (.zip / .rgd)'}</span>
-            <span className="mt-2 max-w-sm text-xs leading-5 text-muted">Profilo sorgente RGD con spec/, importato per ispezione strutturale. Massimo 8 MiB. Nessun codice viene eseguito.</span>
-            <input disabled={busy} type="file" accept=".zip,.rgd,application/zip" className="sr-only" onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = ''; }} />
-          </label>
-          <p className="flex items-start gap-2 text-xs leading-5 text-muted"><Info size={16} className="mt-0.5 shrink-0" />Supportiamo .zip oppure .rgd solo se il contenuto è un archivio ZIP con spec/. I modelli RGD già esistenti come cartelle vanno compressi in ZIP; un singolo JSON rinominato .rgd non basta. L’integrità canonica resta da verificare con rgd check.</p>
-          <div className="border-t border-line pt-4"><label htmlFor="model_id" className="block text-xs font-medium text-slate-300">Oppure scegli un modello già importato</label><select id="model_id" value={modelId} onChange={e => { setModelId(e.target.value); const found = models.find(m => m.model_id === e.target.value); if (found) setRobotName(found.name); }} className="mt-2 w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white"><option value="">— Seleziona un modello —</option>{models.map(m => <option key={m.model_id} value={m.model_id}>{m.name} · {m.model_id.slice(0, 14)}</option>)}</select></div>
+    {step === 1 && <div className="space-y-5">
+      <Panel title="Aggiungi robot"><div className="space-y-4 p-5">
+        <label className="block cursor-pointer rounded-xl border border-dashed border-mint/35 bg-mint/[.035] p-4 text-sm">
+          <span className="flex items-center gap-3"><UploadCloud size={21} className="text-mint"/><span className="min-w-0 flex-1 truncate">{pendingFile?.name??(chosenModel?modelDisplayName(chosenModel):'Seleziona modello RGD')}</span><span className="text-xs text-mint">{pendingFile||chosenModel?'Cambia file':'Sfoglia'}</span></span>
+          <input aria-label="Seleziona pacchetto RGD" disabled={busy||uncertain} type="file" accept=".zip,.rgd,application/zip" className="sr-only" onChange={e=>{chooseFile(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/>
+        </label>
+        <p className="text-xs text-muted">Archivio .zip / .rgd con spec/ · max 8 MiB</p>
+        {!!models.length&&<label className="block text-xs text-slate-300">Oppure usa un modello esistente<select id="model_id" disabled={busy||uncertain} value={pendingFile?'':modelId} onChange={e=>chooseModel(e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white"><option value="">Seleziona modello</option>{models.map(m=><option key={m.model_id} value={m.model_id}>{modelDisplayName(m)}</option>)}</select></label>}
+        {chosenModel&&!pendingFile&&<p className="text-xs text-amber">Integrità canonica non verificata{chosenModel.geometry_state==='no_joint_topology'?' · geometria non interpretata':''}</p>}
+        <label className="block text-xs text-slate-300" htmlFor="robot_name">Nome del robot</label>
+        <input id="robot_name" maxLength={80} disabled={busy||uncertain} value={robotName} onChange={e=>setRobotName(e.target.value)} placeholder="Es. Robot laboratorio 01" className="w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white"/>
+        {uncertain&&<p role="status" className="text-xs text-amber">Registrazione da verificare. Controlla l’elenco prima di riprovare.</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button data-testid="add-robot-submit" type="button" onClick={()=>void submitRobot(true)} disabled={busy||uncertain||(!pendingFile&&!chosenModel)||!robotName.trim()} className="inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#081817] disabled:opacity-40"><Plus size={16}/>{busy?'Operazione in corso…':'Aggiungi robot'}</button>
+          {pendingFile&&<button type="button" disabled={busy||uncertain} onClick={()=>void submitRobot(false)} className="text-xs text-mint disabled:opacity-40">Importa solo modello</button>}
+          {uncertain&&<button type="button" disabled={busy} onClick={()=>void verifyRegistration()} className="rounded-lg border border-line px-3 py-2 text-xs">Verifica elenco robot</button>}
         </div>
-      </Panel>
-      <Panel title="Crea un'istanza fisica" subtitle="Modello e istanza sono entità diverse"><div className="space-y-4 p-6">
-        <div className="rounded-lg border border-line p-4 text-xs leading-5 text-muted"><FileArchive className="mb-2 text-mint" size={21} />{chosenModel ? <><p className="font-semibold text-slate-100">{chosenModel.name}</p><p className="mono mt-2 break-all">{chosenModel.model_id}</p><p className="mt-2 text-amber">{chosenModel.profile_state === 'partial_foundation' ? 'Profilo parziale' : 'Struttura ispezionata'} · integrità canonica da verificare</p></> : 'Nessun modello ancora selezionato.'}</div>
-        <label htmlFor="robot_name" className="block text-xs font-medium text-slate-300">Nome dell'istanza</label>
-        <input id="robot_name" maxLength={80} value={robotName} onChange={e => setRobotName(e.target.value)} placeholder="Es. Robot laboratorio 01" className="w-full rounded-lg border border-line bg-[#0a141d] px-3 py-3 text-sm text-white placeholder:text-slate-600" />
-        <button type="button" onClick={() => void createInstance()} disabled={!chosenModel || !robotName.trim() || busy} className="inline-flex items-center gap-2 rounded-lg bg-mint px-5 py-3 text-xs font-bold text-[#081817] disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15} /> Registra istanza</button>
-        <p className="text-xs leading-5 text-muted">La registrazione salva metadati locali. Non installa driver e non collega nessun dispositivo.</p>
+        <p className="text-xs text-muted">Nessun dispositivo viene collegato.</p>
       </div></Panel>
+      <Panel title="Robot e modelli"><div className="p-5">
+        <div role="group" aria-label="Vista catalogo" className="mb-4 flex gap-2">
+          <button type="button" aria-pressed={catalogTab==='robots'} onClick={()=>setCatalogTab('robots')} className={'rounded-lg border px-3 py-2 text-xs '+(catalogTab==='robots'?'border-mint/40 text-mint':'border-line')}>Robot ({robots.length})</button>
+          <button type="button" aria-pressed={catalogTab==='models'} onClick={()=>setCatalogTab('models')} className={'rounded-lg border px-3 py-2 text-xs '+(catalogTab==='models'?'border-mint/40 text-mint':'border-line')}>Modelli ({models.length})</button>
+        </div>
+        {catalogTab==='robots'?<div className="divide-y divide-line">{robots.length?robots.map(r=>{const m=models.find(x=>x.model_id===r.rgd_model_id);return <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium">{r.name}</p><p className="text-xs text-muted">{m?modelDisplayName(m):r.rgd_model_id?'Modello non disponibile':r.kind==='simulated'?'Simulatore':'Nessun modello associato'}</p></div>{r.rgd_model_id&&<button disabled={busy} type="button" onClick={()=>openRobot(r)} className="rounded-lg border border-line px-3 py-2 text-xs text-mint">Apri</button>}</div>}):<p className="text-sm text-muted">Nessun robot registrato.</p>}</div>:<div className="divide-y divide-line">{models.length?models.map(m=><div key={m.model_id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium">{modelDisplayName(m)}</p><p className="text-xs text-muted">{robots.filter(r=>r.rgd_model_id===m.model_id).map(r=>r.name).join(' · ')||'Nessun robot associato'}</p></div><button type="button" disabled={busy||uncertain} onClick={()=>chooseModel(m.model_id)} className="rounded-lg border border-line px-3 py-2 text-xs text-mint">Usa modello</button></div>):<p className="text-sm text-muted">Nessun modello importato.</p>}</div>}
+      </div></Panel>
+      <details className="rounded-xl border border-line bg-panel p-4"><summary className="cursor-pointer text-sm font-medium">Dettagli installazione</summary><div className="mt-3">
+        <FieldRow title="API" value={installDiag?.console_version??'—'}/>
+        <FieldRow title="Persistenza locale" value={!installDiag?'Non disponibile':installDiag.data_directory_present?'Directory presente':'Non rilevata'}/>
+        <FieldRow title="Sistema del processo API" value={host?.operating_system??'Non disponibile'}/>
+        <FieldRow title="Distribuzione del container" value={host?.environment_distribution??'—'}/>
+        <FieldRow title="Architettura" value={host?.architecture??'—'}/>
+        <FieldRow title="Scope" value={host?.inspection_scope??'—'}/>
+        <FieldRow title="Host verificato" value="No"/>
+        <FieldRow title="Controllo motorio" value="Disabilitato"/>
+      </div></details>
     </div>}
 
     {step === 2 && (model ? <ModelSummary model={model} /> : <Panel><EmptyState title="Nessun modello associato" message="Importa un bundle RGD e registra un'istanza per ispezionarne la struttura." /></Panel>)}
@@ -309,8 +347,7 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
           <div className="space-y-4 p-5 sm:p-6">
             <div className="rounded-lg border border-amber/30 bg-amber/5 p-4 text-xs leading-5 text-amber">
               <p className="font-semibold">DICHIARAZIONI DEL MODELLO ≠ MAPPATURA CAN VERIFICATA</p>
-              <p className="mt-2">L'URDF BHL non assegna gli ID fisici. L'HAL può contenere esempi ereditati dal seed: non associamo automaticamente motori e articolazioni e non consideriamo verificato alcun nodo.</p>
-              {halInspection?.hal_mapping_id === 'bhl_ros2_hal_v3' && <p className="mt-2 font-semibold">Riconosciuto HAL di esempio OpenRGD ({halInspection.hal_mapping_id}): CAN e ID NON costituiscono la mappatura ufficiale BHL V1/Paky-01.</p>}
+              <p className="mt-2">Le dichiarazioni HAL, inclusi esempi ereditati dal seed, richiedono verifica sul robot. Nessuna associazione automatica.</p>
             </div>
             <div className="flex flex-wrap gap-4 text-xs text-slate-300">
               <span>Joint nel modello: <strong className="text-white">{effectiveModel?.joints.length ?? 0}</strong></span>
@@ -373,10 +410,9 @@ export function OnboardingWizard({ selectedRobot, selectedModel:model, workspace
       <Panel title="Esito dell'onboarding" subtitle="Non rappresenta una certificazione di sicurezza"><div className="space-y-4 p-6"><div className="rounded-xl border border-rose-500/25 bg-rose-500/5 p-5"><LockKeyhole className="text-rose-300" size={24} /><p className="mt-3 text-base font-semibold">Movimento non autorizzato</p><p className="mt-2 text-xs leading-5 text-muted">L'integrità canonica, la connessione al runtime, la calibrazione e la mappatura dei dispositivi non sono state verificate.</p></div><FieldRow title="Proposte mapping" value={String(bindings.length)} /><FieldRow title="Binding confermati" value="0" /><FieldRow title="Attuazione" value="DISABILITATA" /><button type="button" className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-3 text-xs hover:border-mint/40" onClick={() => robotId && void refreshRobotContext(robotId)}><RefreshCw size={14} /> Aggiorna report</button></div></Panel>
     </div>}
 
-    <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-      <button type="button" disabled={step === 0} onClick={() => jump(step - 1)} className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-xs text-slate-300 disabled:opacity-30"><ArrowLeft size={15} /> Indietro</button>
-      <span className="text-xs text-muted">STEP {step + 1} / {STEPS.length} · {robotId ? selectedRobot?.name : 'Nessuna istanza selezionata'}</span>
-      {step < 5 && <button type="button" disabled={step === 1 && !robotId} onClick={() => jump(step + 1)} className="inline-flex items-center gap-2 rounded-lg border border-mint/30 bg-mint/10 px-4 py-2.5 text-xs font-semibold text-mint disabled:cursor-not-allowed disabled:opacity-30">Avanti <ArrowRight size={15} /></button>}
-    </div>
+    {step>1&&<div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+      <button type="button" disabled={busy} onClick={() => jump(step - 1)} className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-xs"> <ArrowLeft size={15} /> Indietro</button>
+      {step < 5 && <button type="button" disabled={busy||!robotId} onClick={() => jump(step + 1)} className="inline-flex items-center gap-2 rounded-lg border border-mint/30 bg-mint/10 px-4 py-2.5 text-xs font-semibold text-mint disabled:opacity-30">Avanti <ArrowRight size={15} /></button>}
+    </div>}
   </>;
 }

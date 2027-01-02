@@ -31,8 +31,8 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
   const orientation = nominalRpyCoverage(model.joints);
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-3">
-      <StateBlock title="Link nel registro" value={String(model.links.length)} hint="Topologia nominale" icon={<BoxIcon size={17} />} />
-      <StateBlock title="Giunti nel registro" value={String(model.joints.length)} hint="Nessuna posizione osservata" icon={<CircleDot size={17} />} />
+      <StateBlock title="Link dichiarati" value={String(model.links.length)} hint="Topologia nominale" icon={<BoxIcon size={17} />} />
+      <StateBlock title="Articolazioni" value={String(model.joints.length)} hint="Nessuna posizione osservata" icon={<CircleDot size={17} />} />
       <StateBlock title="Sensori" value={String(model.sensors.length)} hint="Dispositivi non identificati" icon={<RadioTower size={17} />} />
     </div>
     <Panel title="Identità del profilo" subtitle="Estratta dai file RGD, non dall'hardware fisico">
@@ -41,7 +41,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
         <FieldRow title="Standard dichiarato" value={model.standard_version ?? 'Non dichiarato'} />
         <FieldRow title="Identità kernel" value={model.kernel_identity ?? 'Non presente'} />
         <FieldRow title="Lettura archivio" value={model.profile_state==='structurally_inspected'?'Struttura ispezionata':'Foundation parziale'}
-          caption={model.joints.length?'I conteggi descrivono la proiezione registrata.':'Il registro non contiene giunti. Dopo la selezione dell’istanza apri Body → Verifica archivio per il confronto Core.'} />
+          caption={model.joints.length?'Il registro mostra solo limiti angolari. Per gli intervalli in metri apri Body → Verifica archivio.':'Il registro non contiene giunti. Dopo la selezione dell’istanza apri Body → Verifica archivio per il confronto Core.'} />
         <FieldRow title="ID importazione locale" value={model.model_id} caption="Derivato dall'archivio ZIP; non è un’identità fisica o Life." />
         <FieldRow title="RPY nominale disponibile" value={`${orientation.declared}/${orientation.total}`} caption={`${orientation.unknown} articolazioni senza terna RPY disponibile. Un valore 0 / 0 / 0 è distinto da un dato non noto.`} />
         <FieldRow title="SHA-256 dell'archivio" value={model.source_sha256} caption="Non equivale all'integrity root canonico OpenRGD" />
@@ -57,7 +57,7 @@ export function ModelSummary({ model, compact = false }: { model: ImportedModel;
       </div>
     </Panel>}
     {!compact && <Panel title="Articolazioni descritte" subtitle="Geometria nominale: RPY in radianti (roll / pitch / yaw), non posa osservata">
-      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-4 py-3">RPY nominale (rad)</th><th className="px-5 py-3">Limiti angolari (rad)</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-4 py-3 text-slate-300">{describeNominalRpy(j.origin_rpy_rad)}</td><td className="mono px-5 py-3 text-slate-300">{j.joint_type==='REVOLUTE' ? (j.lower_limit?.toFixed(3)??'?')+' … '+(j.upper_limit?.toFixed(3)??'?') : '—'}</td></tr>)}</tbody></table></div> : <EmptyState title="Nessun giunto nel registro" message="Lo ZIP originale può contenere geometria aggiuntiva." icon={<Layers3 size={20} />} />}
+      {model.joints.length ? <div className="max-h-[400px] overflow-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead><tr className="border-b border-line text-muted"><th className="px-5 py-3">Joint</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent → Child</th><th className="px-4 py-3">RPY nominale (rad)</th><th className="px-5 py-3">Limiti angolari (rad)</th></tr></thead><tbody className="divide-y divide-line">{model.joints.map(j => <tr key={j.id}><td className="mono px-5 py-3 text-slate-100">{j.id}</td><td className="px-4 py-3 text-muted">{j.joint_type ?? '—'}</td><td className="mono px-4 py-3 text-muted">{j.parent_link ?? '?'} → {j.child_link ?? '?'}</td><td className="mono px-4 py-3 text-slate-300">{describeNominalRpy(j.origin_rpy_rad)}</td><td className="mono px-5 py-3 text-slate-300">{j.lower_limit == null ? '?' : j.lower_limit.toFixed(3)} … {j.upper_limit == null ? '?' : j.upper_limit.toFixed(3)}</td></tr>)}</tbody></table></div> : <EmptyState title="Articolazioni non presenti" message="Non genero giunti o geometrie non dichiarati nello standard." icon={<Layers3 size={20} />} />}
     </Panel>}
     <div className="rounded-xl border border-amber/20 bg-amber/5 p-4 text-xs leading-5 text-amber">
       <p className="flex items-center gap-2 font-semibold"><CircleAlert size={15} /> Integrità canonica non verificata</p>

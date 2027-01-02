@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import type { ImportedModel } from '@/lib/contracts';
-import { compareFile, positionLabel, type readReview } from '@/lib/foundation-review';
+import { compareFile, compareHost, positionLabel, type readReview } from '@/lib/foundation-review';
 import { describeNominalRpy } from '@/lib/model-metadata';
 import { Panel, Pill } from './ui';
 
@@ -19,7 +19,12 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
   const [busy,setBusy]=useState(false);
   const [selected,setSelected]=useState<string|null>(null);
   const request=useRef<AbortController|null>(null);
-  useEffect(()=>()=>request.current?.abort(),[]);
+  const [host,setHost]=useState(false);
+  useEffect(()=>{
+    // This component is keyed by selection, registry revision and archive SHA.
+    void load();
+    return ()=>request.current?.abort();
+  },[instance,model]);
 
   function clear(){
     request.current?.abort();
@@ -27,11 +32,12 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
     setReport(undefined);
     setSelected(null);
   }
-  async function load(file:File) {
+  async function load(file?:File) {
     clear();
     const controller=new AbortController();
     request.current=controller;
     setBusy(true);
+    setHost(!file);
     const timeout=setTimeout(()=>{
       controller.abort();
       setBusy(false);
@@ -39,7 +45,8 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
     },15000);
     controller.signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
     try {
-      const result=await compareFile(file,instance,model,controller.signal);
+      const result=file ? await compareFile(file,instance,model,controller.signal)
+                        : await compareHost(instance,model,controller.signal);
       if(!controller.signal.aborted)setReport(result);
     } catch {
       if(!controller.signal.aborted)setReport(null);
@@ -55,11 +62,11 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
   </label>;
   if(!report)return <Panel title="Confronta il modello registrato" subtitle="Revisione locale · solo lettura" action={picker}>
     <div className="space-y-3 p-5 text-sm text-muted">
-      <p>Seleziona il rapporto offline generato con Core per questa istanza (massimo 256 KiB).
-        Il file resta in memoria nel browser. La Console rilegge l’istanza e il modello senza inviare il rapporto.</p>
-      <p className="text-xs">Usa il file creato dalla procedura di verifica offline. Lo ZIP originale va conservato separatamente.</p>
+      <p>Per un confronto temporaneo scegli il rapporto Core di questa istanza (massimo 256 KiB).
+        Il file resta nel browser e non sostituisce la copia sul computer.</p>
+      {!busy && <button type="button" className="min-h-11 text-mint" onClick={()=>void load()}>Ricontrolla copia locale</button>}
       {busy && <p role="status">Confronto con il registro…</p>}
-      {report===null && <p role="alert" className="text-amber">Anteprima sospesa. Controlla il rapporto, la selezione e la disponibilità del registro.</p>}
+      {report===null && <p role="alert" className="text-amber">Anteprima sospesa. {host?'Controlla la copia locale, lo ZIP e il registro.':'Controlla il rapporto e la selezione.'}</p>}
     </div>
   </Panel>;
   const {view,coverage:c}=report;
@@ -71,7 +78,7 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
     ? 'Un vettore geometrico del profilo non è valido.'
     : 'Servono dati coerenti e una catena cinematica completa.';
   return <div className="space-y-5" data-testid="foundation-review">
-    <Panel title="Confronto con lo ZIP registrato" subtitle="Sola lettura · il modello e l’istanza restano invariati" action={<button type="button" className="min-h-11 rounded-lg border border-line px-4 text-sm text-mint" onClick={clear}>Chiudi rapporto</button>}>
+    <Panel title="Confronto con lo ZIP registrato" subtitle={host?"Copia locale persistente · confronto in sola lettura":"File temporaneo · confronto in sola lettura"} action={<button type="button" className="min-h-11 rounded-lg border border-line px-4 text-sm text-mint" onClick={clear}>Chiudi rapporto</button>}>
       <div className="grid gap-5 p-5 text-sm md:grid-cols-3">
         <div><p className="eyebrow">REGISTRO CONSOLE</p>
           <p className="my-2 text-base">{model.links.length} link · {model.joints.length} giunti</p>
@@ -89,7 +96,7 @@ export function FoundationReview({instance, model}:{instance:string; model:Impor
         </div>
       </div>
       <div className="soft-divider space-y-2 px-5 py-4 text-xs leading-relaxed">
-        <p className="text-amber">Rapporto locale non autenticato. Profilo attivo, calibrazione e posa fisica non verificati.</p>
+        <p className="text-amber">Rapporto senza firma. Profilo attivo, calibrazione e posa fisica non verificati.</p>
         {report.layout==='LEGACY_SPLIT' && <p>Profilo storico · Core ha letto la geometria distribuita tra descrizione e dinamica.</p>}
         {c && <p>Origini XYZ {c.origin_xyz_m}/{c.joints} · RPY {c.origin_rpy_rad}/{c.joints} · Masse {c.mass}/{c.links} · Giunti con limiti dichiarati {c.position}</p>}
         {!view && <p role="status">Anteprima sospesa. {reason}</p>}

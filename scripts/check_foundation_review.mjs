@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {positionLabel, readReview, compareFile, MAX_REPORT} from '../apps/web/src/lib/foundation-review.ts';
+import {positionLabel, readReview, compareFile, compareHost, MAX_REPORT} from '../apps/web/src/lib/foundation-review.ts';
 
 const [core,fixtures]=process.argv.slice(2);
 assert.ok(core && fixtures);
@@ -56,11 +56,16 @@ try {
       const base='/api/v1/robots/'+instance;
       const calls=[];
       let changed=false;
+      let hostStatus=200;
       globalThis.fetch=async (path,options)=>{
         assert.equal(options.method,'GET');
         assert.equal(options.cache,'no-store');
         assert.equal(options.body,undefined);
         calls.push(path);
+        if(path===base+'/nominal-review'){
+          assert.equal(options.headers['X-OpenRGD-Console'],'nominal-review.v1');
+          return new Response(hostStatus===200?bytes:null,{status:hostStatus,headers:{'Content-Type':'application/json'}});
+        }
         if(path===base)return new Response(robotBytes);
         assert.equal(path,base+'/model');
         return new Response(changed?Buffer.concat([modelBytes,Buffer.from(' ')]):modelBytes);
@@ -68,7 +73,13 @@ try {
       const signal=new AbortController().signal;
       assert.equal((await compareFile(file,instance,model,signal))?.status,report.status);
       assert.deepEqual(calls,[base,base+'/model']);
+      assert.equal((await compareHost(instance,model,signal))?.status,partial?undefined:report.status);
+      assert.deepEqual(calls.slice(2),[base+'/nominal-review',base,base+'/model']);
       changed=true;
+      assert.equal(await compareHost(instance,model,signal),null);
+      for(hostStatus of [204,404])assert.equal(await compareHost(instance,model,signal),undefined);
+      hostStatus=409;
+      await assert.rejects(compareHost(instance,model,signal));
       assert.equal(await compareFile(file,instance,model,signal),null);
     } finally { globalThis.fetch=originalFetch; }
     if(partial){

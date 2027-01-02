@@ -9,8 +9,11 @@ type Commitments={robot:string; model:string};
 
 async function snapshot(path:string,signal:AbortSignal) {
   const response=await fetch(path,{method:'GET',cache:'no-store',redirect:'error',signal});
-  const max=4*1024*1024;
-  if(!response.ok||!response.body||Number(response.headers.get('content-length'))>max)throw new Error();
+  return decodeResponse(response,4*1024*1024);
+}
+
+async function decodeResponse(response:Response,max:number) {
+  if(response.status!==200||!response.body||Number(response.headers.get('content-length'))>max)throw new Error();
   const stream=response.body.getReader();
   const bytes=new Uint8Array(max);
   let length=0;
@@ -33,6 +36,24 @@ async function snapshot(path:string,signal:AbortSignal) {
 export async function compareFile(file:File,instance:string,model:ImportedModel,signal:AbortSignal) {
   if(file.size>MAX_REPORT||!/^instance-[0-9]{4,20}$/.test(instance))throw new Error();
   const raw=parseVisualJson(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),MAX_REPORT);
+  return compareSnapshot(raw,instance,model,signal);
+}
+
+/** Optional host-provisioned copy. No POST, client storage, or fallback to earlier data. */
+export async function compareHost(instance:string,model:ImportedModel,signal:AbortSignal) {
+  if(!/^instance-[0-9]{4,20}$/.test(instance))throw new Error();
+  const response=await fetch('/api/v1/robots/'+encodeURIComponent(instance)+'/nominal-review',{
+    method:'GET',cache:'no-store',redirect:'error',signal,headers:{'X-OpenRGD-Console':'nominal-review.v1'},
+  });
+  // Unconfigured, or an older API that only supports the manual file picker.
+  if(response.status===204||response.status===404)return undefined;
+  if(response.headers.get('content-type')?.split(';')[0]!=='application/json')throw new Error();
+  const raw=await decodeResponse(response,MAX_REPORT);
+  const review=await compareSnapshot(raw.value,instance,model,signal);
+  return review?.view ? review : null;
+}
+
+async function compareSnapshot(raw:unknown,instance:string,model:ImportedModel,signal:AbortSignal) {
   const base='/api/v1/robots/'+encodeURIComponent(instance);
   const [robot,stored]=await Promise.all([snapshot(base,signal),snapshot(base+'/model',signal)]);
   const rows=[robot.value];

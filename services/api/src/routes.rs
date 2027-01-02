@@ -262,6 +262,37 @@ async fn robot_model(Path(robot_id): Path<String>, State(state): State<AppState>
 }
 
 
+/// No upload or write path. Both settings absent means the optional consumer is off.
+async fn robot_nominal_review(
+    Path(id): Path<String>, State(state): State<AppState>, headers: HeaderMap,
+) -> Response {
+    let source = std::env::var_os("CONSOLE_NOMINAL_REVIEW_FILE");
+    let pin = std::env::var_os("CONSOLE_NOMINAL_REVIEW_SHA256");
+    let mut response = if !same_origin(&headers)
+        || headers.get("x-openrgd-console").and_then(|v| v.to_str().ok()) != Some("nominal-review.v1")
+        || headers.get("sec-fetch-site").is_some_and(|v| v != "same-origin")
+    {
+        StatusCode::FORBIDDEN.into_response()
+    } else {
+        match (source, pin) {
+            (None, None) => StatusCode::NO_CONTENT.into_response(),
+            (Some(path), Some(pin)) => {
+                match crate::nominal_review::read(&state, &id, std::path::Path::new(&path),
+                                                  pin.to_str().unwrap_or("")).await {
+                    Some(bytes) => ([(header::CONTENT_TYPE, "application/json")], bytes).into_response(),
+                    None => StatusCode::CONFLICT.into_response(),
+                }
+            }
+            _ => StatusCode::CONFLICT.into_response(),
+        }
+    };
+    let h = response.headers_mut();
+    h.insert(header::CACHE_CONTROL, header::HeaderValue::from_static("private, no-store"));
+    h.insert("x-content-type-options", header::HeaderValue::from_static("nosniff"));
+    h.insert("cross-origin-resource-policy", header::HeaderValue::from_static("same-origin"));
+    response
+}
+
 /// Inspect HAL declarations from the original uploaded RGD archive.
 /// Only source metadata is returned: no CAN socket is opened and no draft
 /// physical binding is created. Existing imported profiles need no migration.
@@ -565,6 +596,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/robots/{id}/imu", get(imu_latest))
         .route("/api/v1/imu/observations", axum::routing::post(imu_ingest).layer(DefaultBodyLimit::max(4096)))
         .route("/api/v1/robots/{id}/model", get(robot_model))
+        .route("/api/v1/robots/{id}/nominal-review", get(robot_nominal_review))
         .route("/api/v1/robots/{id}/hal-declarations", get(robot_hal_declarations))
         .route("/api/v1/robots/{id}/visual-assets", get(robot_visual_assets))
         .route("/api/v1/robots/{id}/visual-assets/{asset_id}", get(robot_visual_blob))
